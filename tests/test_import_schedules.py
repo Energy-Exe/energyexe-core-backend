@@ -38,6 +38,39 @@ def _tf_schedules() -> dict:
     return found
 
 
+_TF_NO_RUN_BLOCK = re.compile(r"import_no_run_hours\s*=\s*\{(?P<body>[^}]*)\}")
+_TF_NO_RUN_ENTRY = re.compile(r'"(?P<key>[a-z0-9-]+)"\s*=\s*(?P<hours>\d+)')
+
+
+def _tf_no_run_hours() -> dict:
+    block = _TF_NO_RUN_BLOCK.search(TF_FILE.read_text())
+    assert block, f"import_no_run_hours not found in {TF_FILE}"
+    return {
+        m.group("key"): int(m.group("hours"))
+        for m in _TF_NO_RUN_ENTRY.finditer(block.group("body"))
+    }
+
+
+class TestNoRunAlarms:
+    """The "no run" alarm window per job (infra/scheduled_imports.tf)."""
+
+    def test_every_key_is_a_real_job(self):
+        unknown = set(_tf_no_run_hours()) - set(_tf_schedules())
+        assert not unknown, f"import_no_run_hours names jobs that are not scheduled: {unknown}"
+
+    def test_every_job_is_covered_except_the_monthly_one(self):
+        # CloudWatch cannot look back a month, so eia-monthly has a failure alarm only.
+        assert set(_tf_schedules()) - set(_tf_no_run_hours()) == {"eia-monthly"}
+
+    def test_window_is_longer_than_the_gap_between_runs_and_within_cloudwatch_limit(self):
+        hours = _tf_no_run_hours()
+        for key, sched in IMPORT_SCHEDULES.items():
+            if key not in hours:
+                continue
+            gap = 1 if sched.hour is None else (72 if sched.weekdays_only else 24)
+            assert gap < hours[key] <= 168, key  # 168h = CloudWatch's 7-day evaluation limit
+
+
 class TestMirrorsTerraform:
     def test_same_job_keys(self):
         assert set(_tf_schedules()) == set(IMPORT_SCHEDULES)
