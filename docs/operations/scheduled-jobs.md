@@ -39,9 +39,28 @@ blocks it, so a daytime import froze `/health` and got the task restarted by the
 (2026-09-05 move). Jobs are 10 min apart and never overlap the :05 Taipower run.
 
 Reliability: 3 in-invocation attempts with backoff, then 2 async Lambda retries, then an SQS
-DLQ (`energyexe-core-backend-eventbridge-dlq`) whose depth alarms to SNS. The Lambda reads the
-response body's `status`, because the trigger endpoint returns **200 even when the import
-failed**. Never replace the Lambda with an EventBridge API Destination (hard 5 s timeout).
+DLQ (`energyexe-core-backend-eventbridge-dlq`). The Lambda reads the response body's `status`,
+because the trigger endpoint returns **200 even when the import failed**. Never replace the
+Lambda with an EventBridge API Destination (hard 5 s timeout).
+
+Alarms (all email the `energyexe-core-backend-alerts` topic), added 2026-12-08 after the Elexon
+generation import failed 26 nights with a single email:
+
+| Alarm | Fires when | Repeats |
+|---|---|---|
+| `…-import-failed-<job>` (every job) | the job failed on its last run | on every failed run; clears by itself in between |
+| `…-import-no-run-<job>` (all but `eia-monthly`) | no run was accepted for longer than the schedule allows (3 h Taipower, 26 h dailies, 74 h ECB) | once, until a run happens |
+| `…-eventbridge-dlq-not-empty` | any job exhausted every retry in the last 14 days | once; stays on until the queue is purged |
+
+Both per-job alarms count lines the trigger Lambda prints (log group
+`/aws/lambda/energyexe-core-backend-trigger-import`). Read timeouts are not counted as failures:
+`entsoe-prices-daily` runs 4–8 minutes, longer than one attempt waits (270 s), on about half the
+nights, and its retry then finds the job running or finished. Two limits to know: a job that
+fails *after* the Lambda stopped waiting is not seen by the failure alarm (only
+`entsoe-prices-daily` is slow enough), and Taipower failing every hour emails once. To find the
+reason for a failure, read the job's error on the admin Import jobs page: the import scripts print
+the upstream API's own error there (see "Upstream API changes" in
+[`docs/history/lessons.md`](../history/lessons.md)).
 
 Manual re-run: GitHub Actions → "Manual Data Import" (`scheduled-imports.yml`,
 `workflow_dispatch` only) or `curl -X POST https://api.energyexe.com/api/v1/import-jobs/trigger/<job>`.

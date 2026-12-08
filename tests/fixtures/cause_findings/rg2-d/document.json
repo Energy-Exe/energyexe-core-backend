@@ -1,0 +1,2433 @@
+{
+ "format": "cause-findings/1",
+ "farm": "raggovidda",
+ "asset_code": "RG2",
+ "ledger_run_id": "sample-rg2-d",
+ "register_run_id": "epr138-fresh-198f160ee9ebdf0d82476b79",
+ "currency": "NOK",
+ "periods": [
+  "all"
+ ],
+ "records": {
+  "causes": [
+   {
+    "kind": "cause",
+    "key": "2:MKT_03:curtailed|all",
+    "cause": "2:MKT_03:curtailed",
+    "period": "all",
+    "group": "curtailment",
+    "state": "LOSS",
+    "value": 828875.6243277874,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "partly",
+    "magnitude": "MATERIAL",
+    "confidence": {
+     "tier": "INDICATIVE",
+     "rule": "related_findings",
+     "findings_matched": 12,
+     "findings_weighted": 12,
+     "findings_rated": 12,
+     "weighting": "by_figure",
+     "weight_share": 1.0,
+     "rated_share": 1.0,
+     "nil_share": 0.0,
+     "ceilings": [],
+     "clamped": null
+    },
+    "related_line": {
+     "trigger": "MKT_03",
+     "name": "Curtailment value recovery",
+     "load_state": "LOADED",
+     "reason_kind": null,
+     "reason_plain": null
+    },
+    "flags": [
+     "UP_TO"
+    ],
+    "issue": "Curtailed: up to NOK 828,876 a year. Turbines were held below what the wind allowed. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated indicative. The rating follows the approved register's check on curtailment. Findings that carry this figure: 12; rated among them: 12. Findings rated indicative or higher hold 100% of the rated part. The data does not record why a turbine was curtailed, so the figure is an upper bound.",
+    "action": "curtailment",
+    "figures": [
+     {
+      "name": "value",
+      "value": 828875.6243277874,
+      "text": "NOK 828,876",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     },
+     {
+      "name": "weight_share",
+      "value": 1.0,
+      "text": "100%",
+      "source": "derived.weight_share"
+     },
+     {
+      "name": "findings_weighted",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     },
+     {
+      "name": "findings_rated",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "4b:OPS_12:weather_storm_stop|all",
+    "cause": "4b:OPS_12:weather_storm_stop",
+    "period": "all",
+    "group": "weather",
+    "state": "LOSS",
+    "value": 48589.286250559766,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "no",
+    "magnitude": "IMMATERIAL",
+    "confidence": {
+     "tier": "WATCH",
+     "rule": "related_findings",
+     "findings_matched": 12,
+     "findings_weighted": 12,
+     "findings_rated": 12,
+     "weighting": "by_figure",
+     "weight_share": 1.0,
+     "rated_share": 1.0,
+     "nil_share": 0.0,
+     "ceilings": [],
+     "clamped": null
+    },
+    "related_line": {
+     "trigger": "OPS_12",
+     "name": "Storm control lost production",
+     "load_state": "LOADED",
+     "reason_kind": null,
+     "reason_plain": null
+    },
+    "flags": [],
+    "issue": "Storm stop: NOK 48,589 a year. Turbines stopped to protect themselves in high wind. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated watch. The rating follows the approved register's check on storm control. Findings that carry this figure: 12; rated among them: 12. Findings rated watch or higher hold 100% of the rated part.",
+    "action": "storm",
+    "figures": [
+     {
+      "name": "value",
+      "value": 48589.286250559766,
+      "text": "NOK 48,589",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     },
+     {
+      "name": "weight_share",
+      "value": 1.0,
+      "text": "100%",
+      "source": "derived.weight_share"
+     },
+     {
+      "name": "findings_weighted",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     },
+     {
+      "name": "findings_rated",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "7b:OPS_12:weather_storm_derate|all",
+    "cause": "7b:OPS_12:weather_storm_derate",
+    "period": "all",
+    "group": "weather",
+    "state": "LOSS",
+    "value": 1853.1033673442273,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "no",
+    "magnitude": "IMMATERIAL",
+    "confidence": {
+     "tier": "WATCH",
+     "rule": "related_findings",
+     "findings_matched": 12,
+     "findings_weighted": 12,
+     "findings_rated": 12,
+     "weighting": "by_figure",
+     "weight_share": 1.0,
+     "rated_share": 1.0,
+     "nil_share": 0.0,
+     "ceilings": [],
+     "clamped": null
+    },
+    "related_line": {
+     "trigger": "OPS_12",
+     "name": "Storm control lost production",
+     "load_state": "LOADED",
+     "reason_kind": null,
+     "reason_plain": null
+    },
+    "flags": [],
+    "issue": "Slowed in a storm: NOK 1,853 a year. Turbines slowed to protect themselves in high wind. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated watch. The rating follows the approved register's check on storm control. Findings that carry this figure: 12; rated among them: 12. Findings rated watch or higher hold 100% of the rated part.",
+    "action": "storm",
+    "figures": [
+     {
+      "name": "value",
+      "value": 1853.1033673442273,
+      "text": "NOK 1,853",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     },
+     {
+      "name": "weight_share",
+      "value": 1.0,
+      "text": "100%",
+      "source": "derived.weight_share"
+     },
+     {
+      "name": "findings_weighted",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     },
+     {
+      "name": "findings_rated",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "7c:OPS_08:heat_derate|all",
+    "cause": "7c:OPS_08:heat_derate",
+    "period": "all",
+    "group": "weather",
+    "state": "LOSS",
+    "value": 101.38680196473405,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "no",
+    "magnitude": "IMMATERIAL",
+    "confidence": {
+     "tier": "INDICATIVE",
+     "rule": "related_findings",
+     "findings_matched": 12,
+     "findings_weighted": 9,
+     "findings_rated": 9,
+     "weighting": "by_figure",
+     "weight_share": 1.0,
+     "rated_share": 1.0,
+     "nil_share": 0.0,
+     "ceilings": [],
+     "clamped": null
+    },
+    "related_line": {
+     "trigger": "OPS_08",
+     "name": "Thermal Derate Production Loss",
+     "load_state": "LOADED",
+     "reason_kind": null,
+     "reason_plain": null
+    },
+    "flags": [],
+    "issue": "Slowed by heat: NOK 101 a year. Turbines ran at reduced power because parts ran hot. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated indicative. The rating follows the approved register's check on running hot. Findings that carry this figure: 9; rated among them: 9. Findings rated indicative or higher hold 100% of the rated part.",
+    "action": "heat",
+    "figures": [
+     {
+      "name": "value",
+      "value": 101.38680196473405,
+      "text": "NOK 101",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     },
+     {
+      "name": "weight_share",
+      "value": 1.0,
+      "text": "100%",
+      "source": "derived.weight_share"
+     },
+     {
+      "name": "findings_weighted",
+      "value": 9,
+      "text": "9",
+      "source": "register.findings.count"
+     },
+     {
+      "name": "findings_rated",
+      "value": 9,
+      "text": "9",
+      "source": "register.findings.count"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "8:LEDGER:peer_broadband|all",
+    "cause": "8:LEDGER:peer_broadband",
+    "period": "all",
+    "group": "peers",
+    "state": "LOSS",
+    "value": 183058.97091448164,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "unknown",
+    "magnitude": "MINOR",
+    "confidence": {
+     "tier": "WATCH",
+     "rule": "recoverability_unknown",
+     "findings_matched": 0,
+     "findings_weighted": 0,
+     "findings_rated": 0,
+     "weighting": null,
+     "weight_share": null,
+     "rated_share": null,
+     "nil_share": null,
+     "ceilings": [
+      {
+       "source": "cause_list",
+       "rule": "recoverability unknown",
+       "tier": "WATCH"
+      }
+     ],
+     "clamped": null
+    },
+    "related_line": null,
+    "flags": [
+     "RECOVERY_NOT_ESTABLISHED"
+    ],
+    "issue": "Below the peer reference: NOK 183,059 a year. Some turbines make less than their neighbours at the same wind, each read on its own wind sensor. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated watch: recovery is not established. The comparison reads each turbine on its own wind sensor, so a sensor reading high makes a sound turbine look behind.",
+    "action": "peers",
+    "figures": [
+     {
+      "name": "value",
+      "value": 183058.97091448164,
+      "text": "NOK 183,059",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "8:LEDGER:above_peers|all",
+    "cause": "8:LEDGER:above_peers",
+    "period": "all",
+    "group": "peers",
+    "state": "GAIN",
+    "value": -188751.19333314814,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "unknown",
+    "magnitude": "MINOR",
+    "confidence": {
+     "tier": "WATCH",
+     "rule": "recoverability_unknown",
+     "findings_matched": 0,
+     "findings_weighted": 0,
+     "findings_rated": 0,
+     "weighting": null,
+     "weight_share": null,
+     "rated_share": null,
+     "nil_share": null,
+     "ceilings": [
+      {
+       "source": "cause_list",
+       "rule": "recoverability unknown",
+       "tier": "WATCH"
+      }
+     ],
+     "clamped": null
+    },
+    "related_line": null,
+    "flags": [],
+    "issue": "Ahead of its neighbours: a gain of NOK 188,751 a year, listed with the gains and not taken off the value lost. Some turbines make more than their neighbours at the same wind, each read on its own wind sensor. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated watch: the comparison reads each turbine on its own wind sensor, so a sensor reading low makes a turbine look ahead of its neighbours. No gain is established.",
+    "action": "peers",
+    "figures": [
+     {
+      "name": "value",
+      "value": -188751.19333314814,
+      "text": "NOK 188,751",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "8:LEDGER:degradation|all",
+    "cause": "8:LEDGER:degradation",
+    "period": "all",
+    "group": "degradation",
+    "state": "NOT_ASSESSED",
+    "value": null,
+    "value_basis": "per_year",
+    "summed": false,
+    "recoverability": "partly",
+    "magnitude": null,
+    "confidence": {
+     "tier": "NULL",
+     "rule": "related_line_not_assessed",
+     "findings_matched": 0,
+     "findings_weighted": 0,
+     "findings_rated": 0,
+     "weighting": null,
+     "weight_share": null,
+     "rated_share": null,
+     "nil_share": null,
+     "ceilings": [],
+     "clamped": null
+    },
+    "related_line": {
+     "trigger": "OPS_04",
+     "name": "Turbine Degradation Slope (Priced)",
+     "load_state": "UNSUPPORTED",
+     "reason_kind": "history",
+     "reason_plain": "the record is shorter than this check needs"
+    },
+    "flags": [
+     "FIGURE_WITHHELD"
+    ],
+    "issue": "Degradation: not answerable yet. The related check could not be run: the record is shorter than this check needs. Output is compared with each turbine's own healthy years at the same wind. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "The approved register does not assess degradation for this asset: the record is shorter than this check needs.",
+    "action": "degradation",
+    "figures": [
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "9:LEDGER:remainder_in_claimed_periods|all",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "period": "all",
+    "group": "remainder",
+    "state": "GAIN",
+    "value": -150474.888050343,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "no",
+    "magnitude": "MINOR",
+    "confidence": null,
+    "related_line": null,
+    "flags": [],
+    "issue": "Unexplained, during named causes: a gain of NOK 150,475 a year, listed with the gains and not taken off the value lost. What is left in periods that already have a named cause. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "No rating: this is what is left after every named cause, not a measurement of one.",
+    "action": "unexplained",
+    "figures": [
+     {
+      "name": "value",
+      "value": -150474.888050343,
+      "text": "NOK 150,475",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "9:LEDGER:remainder_unexplained|all",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "period": "all",
+    "group": "remainder",
+    "state": "LOSS",
+    "value": 310605.6586754442,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "no",
+    "magnitude": "MATERIAL",
+    "confidence": null,
+    "related_line": null,
+    "flags": [],
+    "issue": "Unexplained, other periods: NOK 310,606 a year. What is left in periods with no named cause. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "No rating: this is what is left after every named cause, not a measurement of one.",
+    "action": "unexplained",
+    "figures": [
+     {
+      "name": "value",
+      "value": 310605.6586754442,
+      "text": "NOK 310,606",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "own:MKT_02:negative_price_generation|all",
+    "cause": "own:MKT_02:negative_price_generation",
+    "period": "all",
+    "group": "own_grain",
+    "state": "LOSS",
+    "value": 14563.0,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "no",
+    "magnitude": "IMMATERIAL",
+    "confidence": {
+     "tier": "INDICATIVE",
+     "rule": "related_findings",
+     "findings_matched": 12,
+     "findings_weighted": 12,
+     "findings_rated": 12,
+     "weighting": "equal",
+     "weight_share": 1.0,
+     "rated_share": 1.0,
+     "nil_share": 0.0,
+     "ceilings": [],
+     "clamped": null
+    },
+    "related_line": {
+     "trigger": "MKT_02",
+     "name": "Negative-price generation exposure",
+     "load_state": "LOADED",
+     "reason_kind": null,
+     "reason_plain": null
+    },
+    "flags": [],
+    "issue": "Sold while prices were below zero: NOK 14,563 a year. The farm generated while prices were below zero. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated indicative. The rating follows the approved register's check on generation at negative prices. Findings that carry this figure: 12; rated among them: 12. Findings rated indicative or higher hold 100% of the rated part.",
+    "action": "negative_price",
+    "figures": [
+     {
+      "name": "value",
+      "value": 14563.0,
+      "text": "NOK 14,563",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     },
+     {
+      "name": "weight_share",
+      "value": 1.0,
+      "text": "100%",
+      "source": "derived.weight_share"
+     },
+     {
+      "name": "findings_weighted",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     },
+     {
+      "name": "findings_rated",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "cause",
+    "key": "own:FIN_05:parasitic_import|all",
+    "cause": "own:FIN_05:parasitic_import",
+    "period": "all",
+    "group": "own_grain",
+    "state": "LOSS",
+    "value": 10664.0,
+    "value_basis": "per_year",
+    "summed": true,
+    "recoverability": "no",
+    "magnitude": "IMMATERIAL",
+    "confidence": {
+     "tier": "WATCH",
+     "rule": "related_findings",
+     "findings_matched": 12,
+     "findings_weighted": 12,
+     "findings_rated": 12,
+     "weighting": "equal",
+     "weight_share": 1.0,
+     "rated_share": 1.0,
+     "nil_share": 0.0,
+     "ceilings": [],
+     "clamped": null
+    },
+    "related_line": {
+     "trigger": "FIN_05",
+     "name": "Parasitic / Standby Import Cost (Priced)",
+     "load_state": "LOADED",
+     "reason_kind": null,
+     "reason_plain": null
+    },
+    "flags": [],
+    "issue": "Power drawn from the grid: NOK 10,664 a year. The farm drew power from the grid on days it did not generate. Period: 1 January 2025 to 31 December 2025, averaged over 1 year.",
+    "evidence": "Rated watch. The rating follows the approved register's check on power drawn from the grid. Findings that carry this figure: 12; rated among them: 12. Findings rated watch or higher hold 100% of the rated part.",
+    "action": "import",
+    "figures": [
+     {
+      "name": "value",
+      "value": 10664.0,
+      "text": "NOK 10,664",
+      "source": "ledger.by_cause.value_year"
+     },
+     {
+      "name": "years_covered",
+      "value": 1.0,
+      "text": "1",
+      "source": "ledger.run.years"
+     },
+     {
+      "name": "weight_share",
+      "value": 1.0,
+      "text": "100%",
+      "source": "derived.weight_share"
+     },
+     {
+      "name": "findings_weighted",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     },
+     {
+      "name": "findings_rated",
+      "value": 12,
+      "text": "12",
+      "source": "register.findings.count"
+     }
+    ],
+    "wording_status": "DRAFT"
+   }
+  ],
+  "actions": [
+   {
+    "kind": "action",
+    "key": "curtailment",
+    "action": "curtailment",
+    "causes": [
+     "2:MKT_03:curtailed"
+    ],
+    "title": "Check curtailment is paid for",
+    "what": "Turbines were held below what the wind allowed, mostly on instruction.",
+    "check": "Match the grid operator's instruction log against the turbines' setpoints. Limits with no instruction on record are the part you can get back.",
+    "raise": "Claim compensation where the connection or offtake contract provides it.",
+    "tier": "INDICATIVE",
+    "recoverability": "partly",
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "action",
+    "key": "storm",
+    "action": "storm",
+    "causes": [
+     "4b:OPS_12:weather_storm_stop",
+     "7b:OPS_12:weather_storm_derate"
+    ],
+    "title": "Compare storm settings across turbines",
+    "what": "Turbines stopped or slowed to protect themselves in high wind.",
+    "check": "Compare storm settings and wind-sensor calibration with the other turbines and the manufacturer's value. Only a loss above the others' can be got back.",
+    "raise": null,
+    "tier": "WATCH",
+    "recoverability": "no",
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "action",
+    "key": "heat",
+    "action": "heat",
+    "causes": [
+     "7c:OPS_08:heat_derate"
+    ],
+    "title": "Check cooling on hot days",
+    "what": "Turbines ran at reduced power because parts ran hot.",
+    "check": "Check fans, filters, pumps and heat exchangers on the turbines that lose most.",
+    "raise": "A cooling repair is a service-contract question.",
+    "tier": "INDICATIVE",
+    "recoverability": "no",
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "action",
+    "key": "peers",
+    "action": "peers",
+    "causes": [
+     "8:LEDGER:peer_broadband"
+    ],
+    "title": "Check wind sensors on turbines below neighbours",
+    "what": "Some turbines make less than their neighbours at the same wind, each read on its own wind sensor. Recovery is not established.",
+    "check": "Check the wind sensor first, against its neighbours and an independent reference. A sensor reading high makes a sound turbine look behind.",
+    "raise": null,
+    "tier": "WATCH",
+    "recoverability": "unknown",
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "action",
+    "key": "unexplained",
+    "action": "unexplained",
+    "causes": [
+     "9:LEDGER:remainder_unexplained"
+    ],
+    "title": "Look into losses with no named cause",
+    "what": "What is left after every named cause is taken out.",
+    "check": "Look at the turbines and periods where it is largest. It often points to a missing data channel or a cause the data cannot name yet.",
+    "raise": null,
+    "tier": null,
+    "recoverability": "no",
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "action",
+    "key": "negative_price",
+    "action": "negative_price",
+    "causes": [
+     "own:MKT_02:negative_price_generation"
+    ],
+    "title": "Decide whether to run when prices are below zero",
+    "what": "The farm generated while prices were below zero.",
+    "check": "Confirm the controller can take a stop instruction on price, and that a price feed reaches the site.",
+    "raise": "Decide whether stopping in those hours is allowed and worth it under the contract.",
+    "tier": "INDICATIVE",
+    "recoverability": "no",
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "action",
+    "key": "import",
+    "action": "import",
+    "causes": [
+     "own:FIN_05:parasitic_import"
+    ],
+    "title": "Cut power drawn while turbines stand still",
+    "what": "The farm drew power from the grid on days it did not generate.",
+    "check": "Check heaters, dehumidifiers and standby settings against the manufacturer's standby profile.",
+    "raise": "Get the import tariff, so the real cost is known.",
+    "tier": "WATCH",
+    "recoverability": "no",
+    "wording_status": "DRAFT"
+   }
+  ],
+  "turbines": [
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T01",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T01",
+    "state": "LOSS",
+    "value": 69044.42117362804,
+    "share": 0.08329889207397383,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T01: up to NOK 69,044 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 69044.42117362804,
+      "text": "NOK 69,044",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08329889207397383,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T02",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T02",
+    "state": "LOSS",
+    "value": 64833.04325236499,
+    "share": 0.07821805992297597,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T02: up to NOK 64,833 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 64833.04325236499,
+      "text": "NOK 64,833",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.07821805992297597,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T03",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T03",
+    "state": "LOSS",
+    "value": 74383.38274652958,
+    "share": 0.08974010160674468,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T03: up to NOK 74,383 a year, 9% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 74383.38274652958,
+      "text": "NOK 74,383",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08974010160674468,
+      "text": "9%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T04",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T04",
+    "state": "LOSS",
+    "value": 65800.99495627938,
+    "share": 0.07938584876306809,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T04: up to NOK 65,801 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 65800.99495627938,
+      "text": "NOK 65,801",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.07938584876306809,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T05",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T05",
+    "state": "LOSS",
+    "value": 65259.594016650524,
+    "share": 0.07873267363794853,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T05: up to NOK 65,260 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 65259.594016650524,
+      "text": "NOK 65,260",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.07873267363794853,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T06",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T06",
+    "state": "LOSS",
+    "value": 64023.26887080762,
+    "share": 0.07724110468652044,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T06: up to NOK 64,023 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 64023.26887080762,
+      "text": "NOK 64,023",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.07724110468652044,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T07",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T07",
+    "state": "LOSS",
+    "value": 65201.29595605976,
+    "share": 0.078662339731534,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T07: up to NOK 65,201 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 65201.29595605976,
+      "text": "NOK 65,201",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.078662339731534,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T08",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T08",
+    "state": "LOSS",
+    "value": 82825.4927986851,
+    "share": 0.09992511586506843,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T08: up to NOK 82,825 a year, 10% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 82825.4927986851,
+      "text": "NOK 82,825",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.09992511586506843,
+      "text": "10%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T09",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T09",
+    "state": "LOSS",
+    "value": 69024.12921973152,
+    "share": 0.08327441077267729,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T09: up to NOK 69,024 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 69024.12921973152,
+      "text": "NOK 69,024",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08327441077267729,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T10",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T10",
+    "state": "LOSS",
+    "value": 76310.44087436325,
+    "share": 0.09206500786683226,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T10: up to NOK 76,310 a year, 9% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 76310.44087436325,
+      "text": "NOK 76,310",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.09206500786683226,
+      "text": "9%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T11",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T11",
+    "state": "LOSS",
+    "value": 68925.37316118692,
+    "share": 0.08315526616805137,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T11: up to NOK 68,925 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 68925.37316118692,
+      "text": "NOK 68,925",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08315526616805137,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "2:MKT_03:curtailed|T12",
+    "cause": "2:MKT_03:curtailed",
+    "turbine": "T12",
+    "state": "LOSS",
+    "value": 63244.18730150075,
+    "share": 0.0763011789046051,
+    "tier": "INDICATIVE",
+    "flags": [
+     "UP_TO"
+    ],
+    "text": "T12: up to NOK 63,244 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 63244.18730150075,
+      "text": "NOK 63,244",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.0763011789046051,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T01",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T01",
+    "state": "LOSS",
+    "value": 14177.41362849951,
+    "share": 0.0774472485979541,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T01: NOK 14,177 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 14177.41362849951,
+      "text": "NOK 14,177",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.0774472485979541,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T02",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T02",
+    "state": "LOSS",
+    "value": 14442.664355261946,
+    "share": 0.07889623919064323,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T02: NOK 14,443 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 14442.664355261946,
+      "text": "NOK 14,443",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.07889623919064323,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T03",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T03",
+    "state": "LOSS",
+    "value": 14467.752685502164,
+    "share": 0.07903328972749968,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T03: NOK 14,468 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 14467.752685502164,
+      "text": "NOK 14,468",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.07903328972749968,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T04",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T04",
+    "state": "LOSS",
+    "value": 3080.816427280859,
+    "share": 0.016829639169773886,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T04: NOK 3,081 a year, 2% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 3080.816427280859,
+      "text": "NOK 3,081",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.016829639169773886,
+      "text": "2%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T05",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T05",
+    "state": "LOSS",
+    "value": 21984.802187799323,
+    "share": 0.12009683042558895,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T05: NOK 21,985 a year, 12% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 21984.802187799323,
+      "text": "NOK 21,985",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.12009683042558895,
+      "text": "12%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T06",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T06",
+    "state": "LOSS",
+    "value": 21959.02243477047,
+    "share": 0.1199560028392649,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T06: NOK 21,959 a year, 12% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 21959.02243477047,
+      "text": "NOK 21,959",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.1199560028392649,
+      "text": "12%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T07",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T07",
+    "state": "LOSS",
+    "value": 30040.672153502805,
+    "share": 0.1641037967351881,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T07: NOK 30,041 a year, 16% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 30040.672153502805,
+      "text": "NOK 30,041",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.1641037967351881,
+      "text": "16%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T08",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T08",
+    "state": "LOSS",
+    "value": 8074.041960898457,
+    "share": 0.044106234840959255,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T08: NOK 8,074 a year, 4% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 8074.041960898457,
+      "text": "NOK 8,074",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.044106234840959255,
+      "text": "4%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T09",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T09",
+    "state": "LOSS",
+    "value": 8447.764073172679,
+    "share": 0.04614777429902171,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T09: NOK 8,448 a year, 5% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 8447.764073172679,
+      "text": "NOK 8,448",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.04614777429902171,
+      "text": "5%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T10",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T10",
+    "state": "LOSS",
+    "value": 21338.586824814054,
+    "share": 0.11656673649051949,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T10: NOK 21,339 a year, 12% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 21338.586824814054,
+      "text": "NOK 21,339",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.11656673649051949,
+      "text": "12%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T11",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T11",
+    "state": "LOSS",
+    "value": 18049.949243617455,
+    "share": 0.0986018284351097,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T11: NOK 18,050 a year, 10% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 18049.949243617455,
+      "text": "NOK 18,050",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.0986018284351097,
+      "text": "10%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:peer_broadband|T12",
+    "cause": "8:LEDGER:peer_broadband",
+    "turbine": "T12",
+    "state": "LOSS",
+    "value": 6995.484939361908,
+    "share": 0.03821437924847692,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T12: NOK 6,995 a year, 4% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 6995.484939361908,
+      "text": "NOK 6,995",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.03821437924847692,
+      "text": "4%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T01",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T01",
+    "state": "GAIN",
+    "value": -16164.64876375562,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T01: a gain of NOK 16,165 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -16164.64876375562,
+      "text": "NOK 16,165",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T02",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T02",
+    "state": "GAIN",
+    "value": -12741.067097864778,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T02: a gain of NOK 12,741 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -12741.067097864778,
+      "text": "NOK 12,741",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T03",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T03",
+    "state": "GAIN",
+    "value": -12598.533817704163,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T03: a gain of NOK 12,599 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -12598.533817704163,
+      "text": "NOK 12,599",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T04",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T04",
+    "state": "GAIN",
+    "value": -37472.28285685475,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T04: a gain of NOK 37,472 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -37472.28285685475,
+      "text": "NOK 37,472",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T05",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T05",
+    "state": "GAIN",
+    "value": -7893.336923593746,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T05: a gain of NOK 7,893 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -7893.336923593746,
+      "text": "NOK 7,893",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T06",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T06",
+    "state": "GAIN",
+    "value": -8235.798076872677,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T06: a gain of NOK 8,236 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -8235.798076872677,
+      "text": "NOK 8,236",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T07",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T07",
+    "state": "GAIN",
+    "value": -8640.499035706414,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T07: a gain of NOK 8,640 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -8640.499035706414,
+      "text": "NOK 8,640",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T08",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T08",
+    "state": "GAIN",
+    "value": -19248.043690560993,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T08: a gain of NOK 19,248 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -19248.043690560993,
+      "text": "NOK 19,248",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T09",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T09",
+    "state": "GAIN",
+    "value": -17276.29129079112,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T09: a gain of NOK 17,276 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -17276.29129079112,
+      "text": "NOK 17,276",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T10",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T10",
+    "state": "GAIN",
+    "value": -9077.461160909526,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T10: a gain of NOK 9,077 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -9077.461160909526,
+      "text": "NOK 9,077",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T11",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T11",
+    "state": "GAIN",
+    "value": -15236.524976005321,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T11: a gain of NOK 15,237 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -15236.524976005321,
+      "text": "NOK 15,237",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "8:LEDGER:above_peers|T12",
+    "cause": "8:LEDGER:above_peers",
+    "turbine": "T12",
+    "state": "GAIN",
+    "value": -24166.705642529025,
+    "share": null,
+    "tier": "WATCH",
+    "flags": [],
+    "text": "T12: a gain of NOK 24,167 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -24166.705642529025,
+      "text": "NOK 24,167",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T01",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T01",
+    "state": "GAIN",
+    "value": -11952.06841133901,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T01: a gain of NOK 11,952 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -11952.06841133901,
+      "text": "NOK 11,952",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T02",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T02",
+    "state": "GAIN",
+    "value": -11421.496579181814,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T02: a gain of NOK 11,421 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -11421.496579181814,
+      "text": "NOK 11,421",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T03",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T03",
+    "state": "GAIN",
+    "value": -16479.058650446426,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T03: a gain of NOK 16,479 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -16479.058650446426,
+      "text": "NOK 16,479",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T04",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T04",
+    "state": "GAIN",
+    "value": -9806.062559564978,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T04: a gain of NOK 9,806 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -9806.062559564978,
+      "text": "NOK 9,806",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T05",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T05",
+    "state": "GAIN",
+    "value": -12619.8298275485,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T05: a gain of NOK 12,620 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -12619.8298275485,
+      "text": "NOK 12,620",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T06",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T06",
+    "state": "GAIN",
+    "value": -6255.514259441917,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T06: a gain of NOK 6,256 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -6255.514259441917,
+      "text": "NOK 6,256",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T07",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T07",
+    "state": "GAIN",
+    "value": -10899.711867891447,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T07: a gain of NOK 10,900 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -10899.711867891447,
+      "text": "NOK 10,900",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T08",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T08",
+    "state": "GAIN",
+    "value": -18481.08779489496,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T08: a gain of NOK 18,481 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -18481.08779489496,
+      "text": "NOK 18,481",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T09",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T09",
+    "state": "GAIN",
+    "value": -10429.784298949302,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T09: a gain of NOK 10,430 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -10429.784298949302,
+      "text": "NOK 10,430",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T10",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T10",
+    "state": "GAIN",
+    "value": -14302.745546232492,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T10: a gain of NOK 14,303 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -14302.745546232492,
+      "text": "NOK 14,303",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T11",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T11",
+    "state": "GAIN",
+    "value": -17423.703227272665,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T11: a gain of NOK 17,424 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -17423.703227272665,
+      "text": "NOK 17,424",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_in_claimed_periods|T12",
+    "cause": "9:LEDGER:remainder_in_claimed_periods",
+    "turbine": "T12",
+    "state": "GAIN",
+    "value": -10403.82502757949,
+    "share": null,
+    "tier": null,
+    "flags": [],
+    "text": "T12: a gain of NOK 10,404 a year.",
+    "figures": [
+     {
+      "name": "value",
+      "value": -10403.82502757949,
+      "text": "NOK 10,404",
+      "source": "ledger.by_turbine.value_year"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T01",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T01",
+    "state": "LOSS",
+    "value": 27142.58579748598,
+    "share": 0.08738599906142602,
+    "tier": null,
+    "flags": [],
+    "text": "T01: NOK 27,143 a year, 9% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 27142.58579748598,
+      "text": "NOK 27,143",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08738599906142602,
+      "text": "9%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T02",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T02",
+    "state": "LOSS",
+    "value": 18766.675317490306,
+    "share": 0.06041961823078003,
+    "tier": null,
+    "flags": [],
+    "text": "T02: NOK 18,767 a year, 6% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 18766.675317490306,
+      "text": "NOK 18,767",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.06041961823078003,
+      "text": "6%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T03",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T03",
+    "state": "LOSS",
+    "value": 30682.020175431582,
+    "share": 0.09878126595076497,
+    "tier": null,
+    "flags": [],
+    "text": "T03: NOK 30,682 a year, 10% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 30682.020175431582,
+      "text": "NOK 30,682",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.09878126595076497,
+      "text": "10%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T04",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T04",
+    "state": "LOSS",
+    "value": 32570.245867017875,
+    "share": 0.1048604394585449,
+    "tier": null,
+    "flags": [],
+    "text": "T04: NOK 32,570 a year, 10% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 32570.245867017875,
+      "text": "NOK 32,570",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.1048604394585449,
+      "text": "10%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T05",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T05",
+    "state": "LOSS",
+    "value": 28744.63651084116,
+    "share": 0.09254382754461275,
+    "tier": null,
+    "flags": [],
+    "text": "T05: NOK 28,745 a year, 9% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 28744.63651084116,
+      "text": "NOK 28,745",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.09254382754461275,
+      "text": "9%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T06",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T06",
+    "state": "LOSS",
+    "value": 32904.899622950645,
+    "share": 0.1059378627011216,
+    "tier": null,
+    "flags": [],
+    "text": "T06: NOK 32,905 a year, 11% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 32904.899622950645,
+      "text": "NOK 32,905",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.1059378627011216,
+      "text": "11%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T07",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T07",
+    "state": "LOSS",
+    "value": 26431.060731191763,
+    "share": 0.08509523246905787,
+    "tier": null,
+    "flags": [],
+    "text": "T07: NOK 26,431 a year, 9% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 26431.060731191763,
+      "text": "NOK 26,431",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08509523246905787,
+      "text": "9%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T08",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T08",
+    "state": "LOSS",
+    "value": 19382.017249293982,
+    "share": 0.062400721647980335,
+    "tier": null,
+    "flags": [],
+    "text": "T08: NOK 19,382 a year, 6% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 19382.017249293982,
+      "text": "NOK 19,382",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.062400721647980335,
+      "text": "6%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T09",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T09",
+    "state": "LOSS",
+    "value": 18068.647864147966,
+    "share": 0.05817230742414814,
+    "tier": null,
+    "flags": [],
+    "text": "T09: NOK 18,069 a year, 6% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 18068.647864147966,
+      "text": "NOK 18,069",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.05817230742414814,
+      "text": "6%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T10",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T10",
+    "state": "LOSS",
+    "value": 27434.006541904004,
+    "share": 0.08832423291608524,
+    "tier": null,
+    "flags": [],
+    "text": "T10: NOK 27,434 a year, 9% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 27434.006541904004,
+      "text": "NOK 27,434",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08832423291608524,
+      "text": "9%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T11",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T11",
+    "state": "LOSS",
+    "value": 22396.850482223315,
+    "share": 0.07210702656781301,
+    "tier": null,
+    "flags": [],
+    "text": "T11: NOK 22,397 a year, 7% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 22396.850482223315,
+      "text": "NOK 22,397",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.07210702656781301,
+      "text": "7%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   },
+   {
+    "kind": "turbine",
+    "key": "9:LEDGER:remainder_unexplained|T12",
+    "cause": "9:LEDGER:remainder_unexplained",
+    "turbine": "T12",
+    "state": "LOSS",
+    "value": 26082.012515465627,
+    "share": 0.08397146602766517,
+    "tier": null,
+    "flags": [],
+    "text": "T12: NOK 26,082 a year, 8% of this cause's losses.",
+    "figures": [
+     {
+      "name": "value",
+      "value": 26082.012515465627,
+      "text": "NOK 26,082",
+      "source": "ledger.by_turbine.value_year"
+     },
+     {
+      "name": "share",
+      "value": 0.08397146602766517,
+      "text": "8%",
+      "source": "derived.share_of_losses"
+     }
+    ],
+    "wording_status": "DRAFT"
+   }
+  ]
+ },
+ "statement": {
+  "format": "cause-findings/1",
+  "farm": "raggovidda",
+  "asset_code": "RG2",
+  "ledger_run_id": "sample-rg2-d",
+  "register_run_id": "epr138-fresh-198f160ee9ebdf0d82476b79",
+  "currency": "NOK",
+  "window": {
+   "from": "2025-01-01",
+   "to": "2025-12-31",
+   "years": 1.0,
+   "years_basis": "whole_calendar_years"
+  },
+  "value_lost_year": 1398311.030337582,
+  "gains_year": -339226.08138349117,
+  "net_year": 1059084.948954091,
+  "register_year": 928789.0,
+  "size": {
+   "installed_mw": 51.6,
+   "material_year": 258000.0,
+   "floor_year": 64500.0
+  },
+  "groups": [
+   {
+    "group": "curtailment",
+    "label": "Curtailment",
+    "lost_year": 828875.6243277874,
+    "gains_year": 0.0,
+    "shown_year": 0
+   },
+   {
+    "group": "weather",
+    "label": "Weather",
+    "lost_year": 50543.77641986873,
+    "gains_year": 0.0,
+    "shown_year": 0
+   },
+   {
+    "group": "peers",
+    "label": "Against peers",
+    "lost_year": 183058.97091448164,
+    "gains_year": -188751.19333314814,
+    "shown_year": 0
+   },
+   {
+    "group": "degradation",
+    "label": "Degradation",
+    "lost_year": 0,
+    "gains_year": 0,
+    "shown_year": null
+   },
+   {
+    "group": "remainder",
+    "label": "Unexplained",
+    "lost_year": 310605.6586754442,
+    "gains_year": -150474.888050343,
+    "shown_year": 0
+   },
+   {
+    "group": "own_grain",
+    "label": "Company-wide lines",
+    "lost_year": 25227.0,
+    "gains_year": 0.0,
+    "shown_year": 0
+   }
+  ],
+  "not_in_figure": [
+   {
+    "kind": "register_line",
+    "trigger": "OPS_01",
+    "name": "Priced downtime losses",
+    "cause": null,
+    "reason_kind": "signal_missing",
+    "reason_plain": "a signal this check needs is empty or missing in this farm's data"
+   },
+   {
+    "kind": "register_line",
+    "trigger": "OPS_02",
+    "name": "Outage timing value",
+    "cause": null,
+    "reason_kind": "signal_missing",
+    "reason_plain": "a signal this check needs is empty or missing in this farm's data"
+   },
+   {
+    "kind": "register_line",
+    "trigger": "OPS_04",
+    "name": "Turbine Degradation Slope (Priced)",
+    "cause": null,
+    "reason_kind": "history",
+    "reason_plain": "the record is shorter than this check needs"
+   },
+   {
+    "kind": "register_line",
+    "trigger": "OPS_13",
+    "name": "Start-stop cycling loss",
+    "cause": null,
+    "reason_kind": "signal_missing",
+    "reason_plain": "a signal this check needs is empty or missing in this farm's data"
+   },
+   {
+    "kind": "register_line",
+    "trigger": "OPS_14",
+    "name": "Sector Wake Loss vs Model",
+    "cause": null,
+    "reason_kind": "declared",
+    "reason_plain": "this comparison uses each turbine's own wind sensor. About two thirds of the flagged value is in directions where the model gives a wake reduction below 1%. Some turbines produced less than the farm in the flagged directions, but one year of data cannot separate a fault from site wind, wake and ice. No recoverable amount is established"
+   },
+   {
+    "kind": "register_line",
+    "trigger": "FIN_04",
+    "name": "Grid-caused unavailability misattribution",
+    "cause": null,
+    "reason_kind": "signal_missing",
+    "reason_plain": "a signal this check needs is empty or missing in this farm's data"
+   },
+   {
+    "kind": "cause",
+    "trigger": null,
+    "name": "Degradation",
+    "cause": "8:LEDGER:degradation",
+    "reason_kind": "not_assessed",
+    "reason_plain": "the record is shorter than this check needs"
+   }
+  ],
+  "known_gaps": [
+   "No downtime figure: the data does not record why turbines stopped, so that loss sits in Unexplained."
+  ],
+  "ranges": [
+   {
+    "key": "all defaults together",
+    "low_change": 0.0,
+    "high_change": 552737.05
+   }
+  ],
+  "checks": [
+   {
+    "n": 1,
+    "name": "Adds up",
+    "result": "passed"
+   },
+   {
+    "n": 2,
+    "name": "Counted once",
+    "result": "passed"
+   },
+   {
+    "n": 3,
+    "name": "Reconciled",
+    "result": "passed"
+   },
+   {
+    "n": 8,
+    "name": "Coverage",
+    "result": "reported"
+   }
+  ],
+  "turbine_notes": [],
+  "text": {
+   "headline": "Value lost: NOK 1,398,311 a year, over 1 January 2025 to 31 December 2025 (1 year covered).",
+   "basis": "Gains of NOK 339,226 a year are listed and not taken off. Curtailment is counted whether or not it was paid for. Every lost unit of energy is given one cause, in a fixed order.",
+   "register": "The approved register shows NOK 928,789 a year. It counts each check separately, so the two figures are not the same measurement."
+  },
+  "wording_status": "DRAFT"
+ }
+}

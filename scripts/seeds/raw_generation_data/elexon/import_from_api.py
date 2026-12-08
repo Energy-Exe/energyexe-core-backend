@@ -38,7 +38,7 @@ from app.core.database import get_session_factory
 from app.core.config import get_settings
 from app.models.generation_data import GenerationDataRaw
 from app.models.generation_unit import GenerationUnit
-from app.services.elexon_client import ElexonClient
+from app.services.elexon_client import ElexonClient, error_texts
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -74,6 +74,24 @@ async def get_elexon_bm_units(codes: List[str] = None) -> List[Dict]:
             }
             for u in units if u.code and u.code != 'nan'
         ]
+
+
+def zero_records_message(chunk_results: List[Dict]) -> str:
+    """What to print on stderr when nothing was imported.
+
+    The job runner stores the start of stderr as the job's error, and the trigger
+    Lambda logs that, so the reason has to be in this text. Repeated reasons
+    (the same rejection on every chunk) are listed once.
+    """
+    reasons = []
+    for chunk in chunk_results:
+        for error in (chunk or {}).get("errors") or []:
+            if error not in reasons:
+                reasons.append(error)
+    message = "\n❌ ERROR: 0 records imported — failing job"
+    if reasons:
+        message += "\nReason: " + " | ".join(reasons)
+    return message
 
 
 async def fetch_and_store_elexon_data(
@@ -122,7 +140,9 @@ async def fetch_and_store_elexon_data(
 
         if df.empty:
             logger.warning("No data returned from ELEXON API")
-            result['errors'].append("No data available from API")
+            # Keep the client's own reason (for example an HTTP 400 from Elexon), so a
+            # rejected request is not reported as "no data".
+            result['errors'].extend(error_texts(metadata) or ["No data available from API"])
             return result
 
         logger.info(f"Received {len(df)} records from ELEXON API")
@@ -404,7 +424,7 @@ async def main(start_date: str, end_date: str, dry_run: bool = False, chunk_days
 
     if total_records == 0 and not dry_run:
         # Fail loudly so the orchestrating job is marked failed instead of silently "success"
-        print("\n❌ ERROR: 0 records imported — failing job", file=sys.stderr)
+        print(zero_records_message(chunk_results), file=sys.stderr)
         sys.exit(1)
 
 

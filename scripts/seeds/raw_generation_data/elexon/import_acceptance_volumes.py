@@ -48,7 +48,7 @@ sys.path.append(str(current_dir.parent.parent.parent.parent))
 from app.core.database import get_session_factory
 from app.models.generation_data import GenerationDataRaw
 from app.models.generation_unit import GenerationUnit
-from app.services.elexon_client import ElexonClient
+from app.services.elexon_client import ElexonClient, error_texts
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -78,6 +78,13 @@ async def get_elexon_bm_units() -> List[Dict]:
             }
             for u in units if u.code and u.code != 'nan'
         ]
+
+
+def errors_message(failures: List[str]) -> str:
+    """What to print on stderr when any bid or offer fetch failed."""
+    shown = " | ".join(failures[:5])
+    more = f" (+{len(failures) - 5} more)" if len(failures) > 5 else ""
+    return f"\n❌ ERROR: {len(failures)} BOAV fetch(es) failed — failing job\nReason: {shown}{more}"
 
 
 async def fetch_and_store_boav_data(
@@ -132,7 +139,15 @@ async def fetch_and_store_boav_data(
         result['api_calls'] = 1
 
         if df.empty:
-            logger.info(f"No BOAV {bid_offer} data for {settlement_date}")
+            # An empty answer with errors is a rejected or failed request, not a day
+            # without accepted bids. Record it so the job fails instead of quietly
+            # aggregating the day with no curtailment.
+            api_errors = error_texts(metadata)
+            if api_errors:
+                result['errors'].extend(api_errors)
+                logger.error(f"BOAV {bid_offer} fetch failed for {settlement_date}", errors=api_errors)
+            else:
+                logger.info(f"No BOAV {bid_offer} data for {settlement_date}")
             return result
 
         logger.info(
@@ -351,6 +366,7 @@ async def main(
     current_date = start
     total_records = 0
     total_errors = 0
+    failures = []
     day_num = 1
 
     while current_date <= end:
@@ -387,6 +403,7 @@ async def main(
 
             total_records += result['records_stored']
             total_errors += len(result['errors'])
+            failures.extend(f"{current_date} {bo_type}: {error}" for error in result['errors'])
 
             if result['errors']:
                 print(f"  {bo_type.upper()}: {len(result['errors'])} error(s)")
@@ -425,6 +442,11 @@ async def main(
         print("\nNext step: Run aggregation to incorporate BOAV data into generation_data table")
         print(f"   poetry run python scripts/seeds/aggregate_generation_data/process_generation_data_daily.py \\")
         print(f"     --source ELEXON --date {start_date}")
+
+    if failures:
+        # Fail loudly: the job runner stores the start of stderr as the job's error.
+        print(errors_message(failures), file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

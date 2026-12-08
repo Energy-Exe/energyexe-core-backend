@@ -1,0 +1,86 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://energyexe.com/schemas/cause-findings/1/document.schema.json",
+ "title": "Cause-findings document",
+ "description": "What the pipeline writes beside a ledger build and what the API returns with the ledger document.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "format",
+  "farm",
+  "asset_code",
+  "ledger_run_id",
+  "register_run_id",
+  "currency",
+  "periods",
+  "records",
+  "statement"
+ ],
+ "properties": {
+  "format": {
+   "const": "cause-findings/1"
+  },
+  "farm": {
+   "type": "string",
+   "maxLength": 64
+  },
+  "asset_code": {
+   "type": "string",
+   "maxLength": 16
+  },
+  "ledger_run_id": {
+   "type": "string",
+   "maxLength": 128,
+   "description": "The ledger run these words describe. Served only while it is the asset's current ledger run."
+  },
+  "register_run_id": {
+   "type": "string",
+   "maxLength": 128
+  },
+  "currency": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 3
+  },
+  "periods": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "string",
+    "pattern": "^(all|[0-9]{4})$"
+   }
+  },
+  "records": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "causes",
+    "actions",
+    "turbines"
+   ],
+   "properties": {
+    "causes": {
+     "type": "array",
+     "items": {
+      "$ref": "record.schema.json#/$defs/cause"
+     }
+    },
+    "actions": {
+     "type": "array",
+     "items": {
+      "$ref": "record.schema.json#/$defs/action"
+     }
+    },
+    "turbines": {
+     "type": "array",
+     "items": {
+      "$ref": "record.schema.json#/$defs/turbine"
+     }
+    }
+   }
+  },
+  "statement": {
+   "$ref": "statement.schema.json"
+  }
+ }
+}

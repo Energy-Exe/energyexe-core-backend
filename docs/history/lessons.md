@@ -157,3 +157,16 @@ The production deploy copies the image tagged `staging`, so it always ships ever
 What was done instead: a branch at the capacity-only commit (cc8ce7e) was merged into master with the promotion workflow paused, the image was rebuilt from that exact commit on a laptop (`docker buildx build --platform linux/amd64 --target production --build-arg GIT_SHA=…`), pushed to the production repository under its commit tag, retagged `latest`, and the service force-redeployed. The workflow was re-enabled straight after.
 
 Lessons: merge work to staging in the order you intend to promote it, or hold later work on its feature branch until the earlier piece has gone to production. If a partial promotion is unavoidable, rebuild from the commit rather than reverting on staging, and never revert a merge whose migration has already been applied to the staging database.
+
+## 2026-12-08 — Upstream API changes: an outside API changed and we reported "0 records"
+
+In November 2026 Elexon renamed the date filters of its generation endpoint (B1610 stream) from `from`/`to` to `settlementDateFrom`/`settlementDateTo`. The old names started returning HTTP 400. Our Elexon client turned that 400 into an empty table, the import script reported "0 records imported", and the nightly `elexon-daily` job failed from 12 November to 7 December. One alarm email was sent on the first night and none after, because the only alarm was "the failed-run queue is not empty", which stays on once it has fired.
+
+Lessons:
+
+- An empty answer and a rejected request are different things. Every Elexon fetch returns `(table, metadata)` and never raises; callers must read `metadata["errors"]` (`error_texts()` in `app/services/elexon_client.py`). A genuine "nothing that day" is HTTP 200 with an empty list.
+- The import scripts must put the upstream error on stderr. The job runner stores the start of stderr as the job's error, which is what the admin Import jobs page and the trigger Lambda's log show.
+- A script that exits 0 after an upstream error is worse than one that fails. The Elexon price import and the curtailment-volume import did this until this fix: a rejected request would have been recorded as a successful run with nothing imported.
+- An alarm on a level ("queue not empty") emails once. For a nightly job, alarm on the event ("this run failed") so that every failed night sends an email, and put the job's name in the alarm name.
+- Before adding an alarm on log lines, count those lines over a month. The first design here would have fired on about half the nights, because the slow ENTSOE price import routinely outlasts the trigger's wait and logs a timeout that is not a failure.
+

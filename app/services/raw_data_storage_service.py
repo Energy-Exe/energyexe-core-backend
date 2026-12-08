@@ -20,7 +20,7 @@ from app.schemas.raw_data_fetch import (
     GenerationUnitSummary,
 )
 from app.services.entsoe_client import ENTSOEClient
-from app.services.elexon_client import ElexonClient
+from app.services.elexon_client import ElexonClient, error_texts
 from app.services.eia_client import EIAClient
 from app.services.taipower_client import TaipowerClient
 
@@ -774,6 +774,11 @@ class RawDataStorageService:
 
                 if df.empty:
                     logger.warning(f"No data returned for windfarm {windfarm.name}")
+                    # A rejected request also comes back empty: report its reason
+                    # instead of a silent "0 records".
+                    all_errors.extend(
+                        f"ELEXON {windfarm.name}: {error}" for error in error_texts(metadata)
+                    )
                     continue
 
                 # Transform and store data for each unit

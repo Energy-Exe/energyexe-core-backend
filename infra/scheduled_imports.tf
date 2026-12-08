@@ -95,6 +95,23 @@ locals {
   }
 }
 
+# How long each job may go without a run before the "no run" alarm fires, in
+# hours. Slightly more than the gap between two scheduled runs (ECB runs on
+# weekdays only, so Friday -> Monday is 72h). eia-monthly is left out on
+# purpose: a CloudWatch alarm cannot look back further than 7 days, so a missed
+# monthly run is only caught by its failure alarm.
+# tests/test_import_schedules.py checks every key here is a real job.
+locals {
+  import_no_run_hours = {
+    "taipower-hourly"     = 3
+    "entsoe-daily"        = 26
+    "elexon-daily"        = 26
+    "entsoe-prices-daily" = 26
+    "elexon-prices-daily" = 26
+    "ecb-rates-daily"     = 74
+  }
+}
+
 # --- Lambda: calls the trigger endpoint and waits for the real result --------
 data "archive_file" "trigger_import" {
   count       = local.scheduled_imports_enabled
@@ -212,7 +229,7 @@ resource "aws_sqs_queue" "eventbridge_dlq" {
 resource "aws_cloudwatch_metric_alarm" "eventbridge_dlq_not_empty" {
   count               = local.scheduled_imports_enabled
   alarm_name          = "${local.name}-eventbridge-dlq-not-empty"
-  alarm_description   = "A scheduled import exhausted every retry — that hour's Taipower snapshot is lost."
+  alarm_description   = "At least one scheduled import (any job) exhausted every retry in the last 14 days. The per-job import-failed alarms say which one and repeat on every failed run. This alarm stays on until the queue is emptied (purge it once the cause is fixed)."
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"
@@ -223,6 +240,95 @@ resource "aws_cloudwatch_metric_alarm" "eventbridge_dlq_not_empty" {
   treat_missing_data  = "notBreaching"
 
   dimensions    = { QueueName = aws_sqs_queue.eventbridge_dlq[0].name }
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  ok_actions    = [aws_sns_topic.alerts.arn]
+}
+
+# --- Per-job alarms ---------------------------------------------------------
+#
+# WHY THESE EXIST: from 2026-11-12 the Elexon generation import failed 26
+# nights in a row and one email was sent. The queue alarm above is a level
+# alarm: the first failure turns it on, the message sits in the queue for 14
+# days, and CloudWatch only notifies on a state CHANGE, so every later failure
+# was silent. It also named no job.
+#
+# Both alarms below are counted from the lines the trigger Lambda already
+# prints, one metric per job (the job name is in the alarm name, so it is in
+# the email subject).
+#
+# 1. import-failed-<job>: the job failed. Counted over one hour and cleared by
+#    itself afterwards, so a job that fails every night emails every night.
+#    No OK action: an "OK" email an hour after a failed night would mislead.
+#    A read timeout is NOT a failure and is excluded: entsoe-prices-daily runs
+#    for 4-8 minutes, longer than one attempt can wait (270s), on about half
+#    the nights; the Lambda logs "failed after ... read operation timed out"
+#    and its retry then finds the job running or finished.
+#    Known limits: (a) taipower-hourly failing every hour keeps the alarm on,
+#    so it emails once; (b) a job that fails AFTER the Lambda stopped waiting
+#    for it is not seen here (only entsoe-prices-daily is slow enough).
+#
+# 2. import-no-run-<job>: no run was accepted for longer than the job's
+#    schedule allows (rule disabled, Lambda broken, API unreachable). "Accepted"
+#    is a success OR the endpoint answering "already in flight", because a slow
+#    job's own retry often gets that answer instead of the finished row.
+resource "aws_cloudwatch_log_metric_filter" "import_failed" {
+  for_each       = local.scheduled_imports_enabled == 1 ? local.import_schedules : {}
+  name           = "${local.name}-import-failed-${each.key}"
+  log_group_name = aws_cloudwatch_log_group.trigger_import[0].name
+  pattern        = "\"${each.key} failed after\" -\"read operation timed out\""
+
+  metric_transformation {
+    name          = "import-failed-${each.key}"
+    namespace     = "EnergyExe/Imports"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "import_failed" {
+  for_each            = aws_cloudwatch_log_metric_filter.import_failed
+  alarm_name          = "${local.name}-import-failed-${each.key}"
+  alarm_description   = "Scheduled import ${each.key} failed on its last run. Reason: admin portal > Import jobs (error column), or log group ${aws_cloudwatch_log_group.trigger_import[0].name}. Re-run: GitHub Actions > Manual Data Import. This alarm clears by itself and fires again on the next failed run."
+  namespace           = "EnergyExe/Imports"
+  metric_name         = "import-failed-${each.key}"
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  period              = 3600
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "import_ran" {
+  for_each       = local.scheduled_imports_enabled == 1 ? local.import_no_run_hours : {}
+  name           = "${local.name}-import-ran-${each.key}"
+  log_group_name = aws_cloudwatch_log_group.trigger_import[0].name
+  pattern        = "?\"${each.key} ok:\" ?\"${each.key} already in flight\""
+
+  metric_transformation {
+    name          = "import-ran-${each.key}"
+    namespace     = "EnergyExe/Imports"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "import_no_run" {
+  for_each            = aws_cloudwatch_log_metric_filter.import_ran
+  alarm_name          = "${local.name}-import-no-run-${each.key}"
+  alarm_description   = "Scheduled import ${each.key} has not run for ${local.import_no_run_hours[each.key]} hours. Check the EventBridge rule ${local.name}-${each.key} is enabled and the log group ${aws_cloudwatch_log_group.trigger_import[0].name}."
+  namespace           = "EnergyExe/Imports"
+  metric_name         = "import-ran-${each.key}"
+  statistic           = "Sum"
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  period              = 3600
+  evaluation_periods  = local.import_no_run_hours[each.key]
+  datapoints_to_alarm = local.import_no_run_hours[each.key]
+  treat_missing_data  = "breaching"
+
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
 }
