@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://energyexe.com/schemas/cause-findings/1/record.schema.json",
  "title": "Cause-findings records",
- "description": "The three record kinds of scada.opportunity_ledger_record: a cause finding (one per cause and period), an action (one per action group) and a turbine line (one per cause and turbine, all years).",
+ "description": "The three record kinds of scada.opportunity_ledger_finding: a cause finding (one per cause and period), an action (one per action group) and a turbine line (one per cause and turbine, all years).",
  "oneOf": [
   {
    "$ref": "#/$defs/cause"

@@ -1,6 +1,6 @@
 # Cause-findings samples and schemas (test fixtures)
 
-The two samples and the three JSON Schemas of the cause-findings format (version 1), copied unchanged from `energyexe-scada-pipeline`, folder `docs/reference/cause-findings-format/`, branch `feature/cause-findings-format` at commit `30aec55`. That repository's `docs/reference/cause-findings-format.md` is the format's spec.
+The two samples and the three JSON Schemas of the cause-findings format (version 1), copied unchanged from `energyexe-scada-pipeline`, folder `docs/reference/cause-findings-format/`, branch `feature/cause-findings-format` at commit `f2e1cbb`. That repository's `docs/reference/cause-findings-format.md` is the format's spec.
 
 | Folder | Asset | Pairs with the value-ledger sample |
 |---|---|---|
