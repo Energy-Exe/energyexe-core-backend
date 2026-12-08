@@ -101,6 +101,10 @@ class ScadaLedgerFindingService:
             logger.warning(
                 "scada_ledger_findings_failed", farm=farm, asset_code=asset, exc_info=True
             )
+            try:  # a failed statement leaves the transaction aborted; hand the session back clean
+                await self.db.rollback()
+            except Exception:
+                pass
             return {"status": "none", "ledger_run_id": None, "document": None}
 
     async def _get(self, farm: str, asset: str, *, staff: bool) -> Dict[str, Any]:

@@ -79,6 +79,9 @@ class _Session:
         )
         self.seen = []
 
+    async def rollback(self):
+        self.seen.append("ROLLBACK")
+
     async def execute(self, sql, params=None):
         sql = str(sql)
         self.seen.append(sql)
@@ -226,6 +229,7 @@ def test_tables_seen_once_are_remembered_and_a_fault_forgets_them(monkeypatch):
     assert sum("information_schema" in s for s in session.seen) == 1
     broken = _Session(statement, rows, fail_on="opportunity_ledger_statement")
     assert serve(monkeypatch, broken) == NONE and service_module._tables_seen is False
+    assert broken.seen[-1] == "ROLLBACK"  # the session is handed back clean
     again = _Session(statement, rows)
     assert serve(monkeypatch, again)["status"] == "ok"
     assert sum("information_schema" in s for s in again.seen) == 1

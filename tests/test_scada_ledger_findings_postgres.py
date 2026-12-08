@@ -240,3 +240,17 @@ async def test_a_fault_in_the_findings_never_reaches_the_figures(db, client):  #
     await db.commit()
     assert await _get(client) == NONE
     assert await _get(client, "") == figures
+
+
+async def test_tables_dropped_after_they_were_seen_fail_one_read_quietly(db, client):  # noqa: F811
+    """The presence check has already said yes, so the read itself fails in the database. The answer is still
+    ``none``, the session is usable straight after, and the next read finds the tables absent."""
+    await _ledger(db)
+    await _findings(db, _doc())
+    figures = await _get(client, "")
+    assert (await _get(client))["status"] == "ok" and finding_module._tables_seen is True
+    await db.execute(text("DROP TABLE scada.opportunity_ledger_statement"))
+    await db.commit()
+    assert await _get(client) == NONE and finding_module._tables_seen is False
+    assert await _get(client, "") == figures  # same session, no aborted transaction left behind
+    assert await _get(client) == NONE
