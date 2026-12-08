@@ -203,3 +203,15 @@ class LedgerResponse(BaseModel):
     register: Optional[LedgerRegisterBasis] = None
     document: Optional[LedgerDocument]
     statuses: List[LedgerStatus]
+
+
+class LedgerFindingsResponse(BaseModel):
+    """One asset's cause findings (format ``cause-findings/1``) for the ledger run being served. ``none`` when
+    there is no current ledger, no findings were published for it, or the wording is a draft and the reader is not
+    internal staff; then ``document`` is null. The document is passed through as the pipeline wrote it; its shape
+    is the pipeline's JSON Schemas (energyexe-scada-pipeline docs/reference/cause-findings-format/).
+    """
+
+    status: Literal["ok", "none"]
+    ledger_run_id: Optional[str] = None
+    document: Optional[Dict[str, Any]] = None

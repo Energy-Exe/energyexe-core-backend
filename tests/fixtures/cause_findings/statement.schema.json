@@ -1,0 +1,308 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://energyexe.com/schemas/cause-findings/1/statement.schema.json",
+ "title": "scada.opportunity_ledger_statement.statement_json",
+ "description": "One per asset: the value lost and its basis in words, what is not in the figure and why, ranges and checks.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "format",
+  "farm",
+  "asset_code",
+  "ledger_run_id",
+  "register_run_id",
+  "currency",
+  "window",
+  "value_lost_year",
+  "gains_year",
+  "net_year",
+  "register_year",
+  "size",
+  "groups",
+  "not_in_figure",
+  "known_gaps",
+  "ranges",
+  "checks",
+  "turbine_notes",
+  "text",
+  "wording_status"
+ ],
+ "properties": {
+  "format": {
+   "const": "cause-findings/1"
+  },
+  "farm": {
+   "type": "string",
+   "maxLength": 64
+  },
+  "asset_code": {
+   "type": "string",
+   "maxLength": 16
+  },
+  "ledger_run_id": {
+   "type": "string",
+   "maxLength": 128,
+   "description": "The ledger run these words describe. Served only while it is the asset's current ledger run."
+  },
+  "register_run_id": {
+   "type": "string",
+   "maxLength": 128
+  },
+  "currency": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 3
+  },
+  "window": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "from",
+    "to",
+    "years",
+    "years_basis"
+   ],
+   "properties": {
+    "from": {
+     "type": "string",
+     "format": "date"
+    },
+    "to": {
+     "type": "string",
+     "format": "date"
+    },
+    "years": {
+     "type": "number"
+    },
+    "years_basis": {
+     "type": "string"
+    }
+   }
+  },
+  "value_lost_year": {
+   "type": "number",
+   "description": "The gross rule: the losses of every summed cause, per year. What the page shows as its headline."
+  },
+  "gains_year": {
+   "type": "number",
+   "maximum": 0,
+   "description": "The gross rule: the summed causes below zero, per year, as a negative amount."
+  },
+  "net_year": {
+   "type": "number",
+   "description": "The ledger run's own headline_year: value_lost_year + gains_year."
+  },
+  "register_year": {
+   "type": [
+    "number",
+    "null"
+   ]
+  },
+  "size": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "installed_mw",
+    "material_year",
+    "floor_year"
+   ],
+   "description": "The register's two size bars for this asset, per year in the run's currency. floor_year is the reporting floor.",
+   "properties": {
+    "installed_mw": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "material_year": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "floor_year": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   }
+  },
+  "groups": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "group",
+     "label",
+     "lost_year",
+     "gains_year",
+     "shown_year"
+    ],
+    "properties": {
+     "group": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string"
+     },
+     "lost_year": {
+      "type": "number"
+     },
+     "gains_year": {
+      "type": "number"
+     },
+     "shown_year": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Causes shown beside the ledger and not added; null when withheld."
+     }
+    }
+   }
+  },
+  "not_in_figure": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "trigger",
+     "name",
+     "cause",
+     "reason_kind",
+     "reason_plain"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "register_line",
+       "cause"
+      ]
+     },
+     "trigger": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "cause": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "reason_kind": {
+      "type": "string"
+     },
+     "reason_plain": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "known_gaps": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "ranges": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "key",
+     "low_change",
+     "high_change"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "low_change": {
+      "type": "number"
+     },
+     "high_change": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "checks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "n",
+     "name",
+     "result"
+    ],
+    "properties": {
+     "n": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "result": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "turbine_notes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "turbine",
+     "text"
+    ],
+    "properties": {
+     "turbine": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "text": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "headline",
+    "basis",
+    "register"
+   ],
+   "properties": {
+    "headline": {
+     "type": "string"
+    },
+    "basis": {
+     "type": "string"
+    },
+    "register": {
+     "type": "string"
+    }
+   }
+  },
+  "wording_status": {
+   "enum": [
+    "DRAFT",
+    "APPROVED"
+   ]
+  }
+ }
+}
