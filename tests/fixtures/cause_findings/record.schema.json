@@ -1,0 +1,531 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://energyexe.com/schemas/cause-findings/1/record.schema.json",
+ "title": "Cause-findings records",
+ "description": "The three record kinds of scada.opportunity_ledger_record: a cause finding (one per cause and period), an action (one per action group) and a turbine line (one per cause and turbine, all years).",
+ "oneOf": [
+  {
+   "$ref": "#/$defs/cause"
+  },
+  {
+   "$ref": "#/$defs/action"
+  },
+  {
+   "$ref": "#/$defs/turbine"
+  }
+ ],
+ "$defs": {
+  "figure": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "value",
+    "text",
+    "source"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "value": {
+     "type": "number"
+    },
+    "text": {
+     "type": "string",
+     "description": "The figure exactly as the prose shows it."
+    },
+    "source": {
+     "type": "string",
+     "pattern": "^(ledger|register|derived)\\.",
+     "description": "Where the figure comes from: a field of the ledger's files, a count of the register's findings, or one of the named derived figures."
+    }
+   }
+  },
+  "cause": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "key",
+    "cause",
+    "period",
+    "group",
+    "state",
+    "value",
+    "value_basis",
+    "summed",
+    "recoverability",
+    "magnitude",
+    "confidence",
+    "related_line",
+    "flags",
+    "issue",
+    "evidence",
+    "action",
+    "figures",
+    "wording_status"
+   ],
+   "properties": {
+    "kind": {
+     "const": "cause"
+    },
+    "key": {
+     "type": "string",
+     "maxLength": 96,
+     "description": "<cause>|<period>"
+    },
+    "cause": {
+     "type": "string",
+     "maxLength": 64
+    },
+    "period": {
+     "type": "string",
+     "pattern": "^(all|[0-9]{4})$"
+    },
+    "group": {
+     "type": "string"
+    },
+    "state": {
+     "enum": [
+      "LOSS",
+      "GAIN",
+      "NIL",
+      "NOT_ASSESSED"
+     ]
+    },
+    "value": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "The ledger's figure for this cause and period, in the run's currency: per year for the period all, the calendar-year total for a year. null only when FIGURE_WITHHELD."
+    },
+    "value_basis": {
+     "enum": [
+      "per_year",
+      "year_total"
+     ]
+    },
+    "summed": {
+     "type": "boolean"
+    },
+    "recoverability": {
+     "enum": [
+      "yes",
+      "partly",
+      "no",
+      "unknown"
+     ]
+    },
+    "magnitude": {
+     "enum": [
+      "MATERIAL",
+      "MINOR",
+      "IMMATERIAL",
+      "NONE",
+      null
+     ],
+     "description": "Size against the register's bars; rated on the all-years figure only."
+    },
+    "confidence": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "tier",
+      "rule",
+      "findings_matched",
+      "findings_weighted",
+      "findings_rated",
+      "weighting",
+      "weight_share",
+      "rated_share",
+      "nil_share",
+      "ceilings",
+      "clamped"
+     ],
+     "description": "null only for a cause that is what is left (the unexplained causes): no rating applies.",
+     "properties": {
+      "tier": {
+       "enum": [
+        "NULL",
+        "MEASURED_NIL",
+        "WATCH",
+        "INDICATIVE",
+        "CONFIRMED"
+       ]
+      },
+      "rule": {
+       "enum": [
+        "related_findings",
+        "related_line_not_assessed",
+        "no_matching_finding",
+        "recoverability_unknown",
+        "ledger_own"
+       ]
+      },
+      "findings_matched": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "The register findings on the related check that match this cause and period."
+      },
+      "weight_share": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "maximum": 1,
+       "description": "Of the weight on rated findings (watch or higher), the share at the base rating or higher. null when none is rated."
+      },
+      "rated_share": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "maximum": 1,
+       "description": "The share of the figure that sits on rated findings (watch or higher). Below one half, the rating is held at watch. null when none is rated."
+      },
+      "ceilings": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "rule",
+         "tier"
+        ],
+        "properties": {
+         "source": {
+          "enum": [
+           "ledger_evidence",
+           "cause_list",
+           "register_findings"
+          ]
+         },
+         "rule": {
+          "type": "string"
+         },
+         "tier": {
+          "enum": [
+           "NULL",
+           "MEASURED_NIL",
+           "WATCH",
+           "INDICATIVE",
+           "CONFIRMED"
+          ]
+         }
+        }
+       }
+      },
+      "clamped": {
+       "type": [
+        "object",
+        "null"
+       ],
+       "additionalProperties": false,
+       "required": [
+        "from",
+        "to",
+        "by"
+       ],
+       "properties": {
+        "from": {
+         "enum": [
+          "NULL",
+          "MEASURED_NIL",
+          "WATCH",
+          "INDICATIVE",
+          "CONFIRMED"
+         ]
+        },
+        "to": {
+         "enum": [
+          "NULL",
+          "MEASURED_NIL",
+          "WATCH",
+          "INDICATIVE",
+          "CONFIRMED"
+         ]
+        },
+        "by": {
+         "type": "string"
+        }
+       }
+      },
+      "findings_weighted": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Those of them that carry part of the figure."
+      },
+      "findings_rated": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Those of them rated watch or higher."
+      },
+      "weighting": {
+       "enum": [
+        "by_figure",
+        "equal",
+        null
+       ],
+       "description": "How the matched findings were weighed: by the ledger figure each carries, or one vote each when none carries a figure of its own (a check rated for the cause as a whole, or a company-wide figure). null when no finding is weighed."
+      },
+      "nil_share": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "maximum": 1,
+       "description": "The share of the figure on findings that tested and found nothing."
+      }
+     }
+    },
+    "related_line": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "trigger",
+      "name",
+      "load_state",
+      "reason_kind",
+      "reason_plain"
+     ],
+     "properties": {
+      "trigger": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "load_state": {
+       "type": "string"
+      },
+      "reason_kind": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "reason_plain": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "flags": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "UP_TO",
+       "PART_YEAR",
+       "REGISTER_NIL_BUT_COUNTED",
+       "REGISTER_NOT_ASSESSED_BUT_COUNTED",
+       "FIGURE_WITHHELD",
+       "RANGE_CROSSES_ZERO",
+       "RECOVERY_NOT_ESTABLISHED"
+      ]
+     }
+    },
+    "issue": {
+     "type": "string"
+    },
+    "evidence": {
+     "type": "string"
+    },
+    "action": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "figures": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/figure"
+     }
+    },
+    "wording_status": {
+     "enum": [
+      "DRAFT",
+      "APPROVED"
+     ]
+    }
+   }
+  },
+  "action": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "key",
+    "action",
+    "causes",
+    "title",
+    "what",
+    "check",
+    "raise",
+    "tier",
+    "recoverability",
+    "wording_status"
+   ],
+   "properties": {
+    "kind": {
+     "const": "action"
+    },
+    "key": {
+     "type": "string"
+    },
+    "action": {
+     "type": "string"
+    },
+    "causes": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string"
+     }
+    },
+    "title": {
+     "type": "string"
+    },
+    "what": {
+     "type": "string"
+    },
+    "check": {
+     "type": "string"
+    },
+    "raise": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "tier": {
+     "enum": [
+      "NULL",
+      "MEASURED_NIL",
+      "WATCH",
+      "INDICATIVE",
+      "CONFIRMED",
+      null
+     ]
+    },
+    "recoverability": {
+     "enum": [
+      "yes",
+      "partly",
+      "no",
+      "unknown"
+     ]
+    },
+    "wording_status": {
+     "enum": [
+      "DRAFT",
+      "APPROVED"
+     ]
+    }
+   }
+  },
+  "turbine": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "key",
+    "cause",
+    "turbine",
+    "state",
+    "value",
+    "share",
+    "tier",
+    "flags",
+    "text",
+    "figures",
+    "wording_status"
+   ],
+   "properties": {
+    "kind": {
+     "const": "turbine"
+    },
+    "key": {
+     "type": "string",
+     "maxLength": 96,
+     "description": "<cause>|<turbine>"
+    },
+    "cause": {
+     "type": "string"
+    },
+    "turbine": {
+     "type": "string"
+    },
+    "state": {
+     "enum": [
+      "LOSS",
+      "GAIN"
+     ]
+    },
+    "value": {
+     "type": "number"
+    },
+    "share": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "maximum": 1,
+     "description": "The turbine's share of the cause's losses across turbines; null for a gain."
+    },
+    "tier": {
+     "enum": [
+      "NULL",
+      "MEASURED_NIL",
+      "WATCH",
+      "INDICATIVE",
+      "CONFIRMED",
+      null
+     ],
+     "description": "The rating from the register's findings that name this turbine. When the related check rates the cause as a whole, the cause's rating. null when the check rates other turbines by name and not this one, and for the unexplained causes."
+    },
+    "flags": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "UP_TO"
+      ]
+     },
+     "description": "UP_TO when the register's findings on this turbine stamp the figure an upper bound; the text then says 'up to'."
+    },
+    "text": {
+     "type": "string"
+    },
+    "figures": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/figure"
+     }
+    },
+    "wording_status": {
+     "enum": [
+      "DRAFT",
+      "APPROVED"
+     ]
+    }
+   }
+  }
+ }
+}
