@@ -13,6 +13,24 @@ from app.core.config import get_settings
 logger = structlog.get_logger()
 
 
+def error_texts(metadata: Optional[Dict]) -> List[str]:
+    """The errors a fetch recorded in its metadata, as plain strings.
+
+    Every fetch method returns ``(DataFrame, metadata)`` and never raises: a rejected
+    request (for example an HTTP 400 after Elexon changes a parameter) comes back as
+    an EMPTY frame with the reason in ``metadata["errors"]``. A genuine "no data"
+    answer is an empty frame with no errors. Callers must read this, or a rejected
+    request looks like a quiet day.
+    """
+    texts: List[str] = []
+    for item in (metadata or {}).get("errors") or []:
+        if isinstance(item, dict):
+            texts.extend(str(value) for value in item.values() if value)
+        elif item:
+            texts.append(str(item))
+    return texts
+
+
 class ElexonClient:
     """Client for interacting with Elexon Insights API."""
 
@@ -58,11 +76,14 @@ class ElexonClient:
             from_date = start.strftime("%Y-%m-%dT%H:%MZ")
             to_date = end.strftime("%Y-%m-%dT%H:%MZ")
 
-            # Build URL with query parameters
+            # Build URL with query parameters.
+            # Elexon renamed the B1610 date filters in November 2026: "from"/"to"
+            # are now rejected with HTTP 400 ("Either the Settlement Date fields or
+            # the Publish Date fields must be set"). The window itself is unchanged.
             url = f"{self.BASE_URL}/datasets/B1610/stream"
             params = {
-                "from": from_date,
-                "to": to_date,
+                "settlementDateFrom": from_date,
+                "settlementDateTo": to_date,
             }
 
             # Add optional parameters
@@ -80,7 +101,10 @@ class ElexonClient:
             async with httpx.AsyncClient(timeout=30.0) as client:
                 if bm_units:
                     # Create a list of tuples for multiple bmUnit parameters
-                    params_list = [("from", from_date), ("to", to_date)]
+                    params_list = [
+                        ("settlementDateFrom", from_date),
+                        ("settlementDateTo", to_date),
+                    ]
                     if settlement_period_from:
                         params_list.append(("settlementPeriodFrom", settlement_period_from))
                     if settlement_period_to:

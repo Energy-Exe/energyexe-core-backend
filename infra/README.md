@@ -56,7 +56,11 @@ Estimated cost: ~$45–50/mo for the task (1 vCPU / 4 GB) + ~$20/mo ALB
 `scheduled_imports.tf` owns every recurring data import: an EventBridge rule per
 job → one Lambda → `POST /api/v1/import-jobs/trigger/{job_name}`, with retries
 and an SQS DLQ that alarms. Adding a job means adding one entry to
-`local.import_schedules`; rule, target and Lambda permission fan out from it.
+`local.import_schedules`; rule, target, Lambda permission and the per-job
+`import-failed-<job>` alarm fan out from it. Also add the job to
+`local.import_no_run_hours` (the "no run" alarm window) unless it runs less
+often than weekly. The alarms are described in
+[`docs/operations/scheduled-jobs.md`](../docs/operations/scheduled-jobs.md).
 
 This replaced GitHub Actions `schedule:` on 2026-08-17. **Do not add a
 `schedule:` block to a workflow** — GitHub's scheduler is best-effort and was

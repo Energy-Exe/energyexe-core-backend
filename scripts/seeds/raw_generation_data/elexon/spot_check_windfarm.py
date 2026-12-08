@@ -110,9 +110,10 @@ async def fetch_api_data(bmu_codes: List[str], check_date: date) -> Dict[datetim
     from_utc = from_dt.astimezone(timezone.utc)
     to_utc = to_dt.astimezone(timezone.utc)
 
+    # Elexon renamed these filters in November 2026 ("from"/"to" now return HTTP 400).
     params_list = [
-        ("from", from_utc.strftime("%Y-%m-%dT%H:%MZ")),
-        ("to", to_utc.strftime("%Y-%m-%dT%H:%MZ")),
+        ("settlementDateFrom", from_utc.strftime("%Y-%m-%dT%H:%MZ")),
+        ("settlementDateTo", to_utc.strftime("%Y-%m-%dT%H:%MZ")),
     ]
     for code in bmu_codes:
         params_list.append(("bmUnit", code))

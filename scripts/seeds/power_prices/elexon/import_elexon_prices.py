@@ -30,7 +30,7 @@ import argparse
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 import structlog
 
@@ -47,6 +47,19 @@ logger = structlog.get_logger()
 
 # GB EIC code (same as ENTSOE uses for GB bidzone)
 GB_EIC_CODE = "10YGB----------A"
+
+
+def zero_records_message(results: List[Dict]) -> str:
+    """What to print on stderr when no price was imported, with each reason once."""
+    reasons = []
+    for result in results:
+        for error in (result or {}).get("errors") or []:
+            if error not in reasons:
+                reasons.append(error)
+    message = "\n❌ ERROR: 0 price records imported — failing job"
+    if reasons:
+        message += "\nReason: " + " | ".join(reasons)
+    return message
 
 
 async def fetch_and_store_prices(
@@ -325,6 +338,12 @@ async def main(
         print(
             f"    --start-date {start_date} --end-date {end_date} --force"
         )
+
+    if total_records == 0 and not dry_run:
+        # Fail loudly so the job is marked failed instead of "success" with nothing
+        # imported (Elexon publishes market index prices for every day).
+        print(zero_records_message(all_results), file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
