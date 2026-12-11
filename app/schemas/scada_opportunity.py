@@ -55,6 +55,9 @@ class ScadaOpportunity(BaseModel):
     now_available: Optional[bool] = None
     now_confounded: Optional[bool] = None
     rank_gbp: float
+    # The energy behind a FLEET line, MWh per year over the record (the same averaging as gbp_year): the sum of the
+    # line's findings' energy, only when every finding carries one. Null on per-turbine rows and older persists.
+    energy_mwh_year: Optional[float] = None
     # D-088: on a per-turbine row, the code or signal the row is about and, where the pipeline read the asset's code
     # legend (Raggovidda's alarm codes), that code's text; legend set with no text = the legend does not describe it.
     # Filled on the list endpoint from the persisted condition records; null on FLEET lines and on older persists.
