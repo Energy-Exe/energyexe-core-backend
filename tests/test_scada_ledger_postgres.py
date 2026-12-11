@@ -128,6 +128,16 @@ async def _publish(db, build="rg2-b", current=None):
     return run
 
 
+def _without_kept(doc):
+    return {
+        **doc,
+        **{
+            part: [{k: v for k, v in r.items() if not k.startswith("kept")} for r in doc[part]]
+            for part in ("by_cause", "by_year", "by_turbine")
+        },
+    }
+
+
 async def _set_register_run(db, run_id):
     await db.execute(text("DELETE FROM scada.opportunity_run"))
     await db.execute(
@@ -195,7 +205,16 @@ async def test_a_current_ledger_serves_its_document_and_the_statuses_on_its_caus
     got = await svc.get(FARM, ASSET)
     assert got["status"] == "ok" and got["current_register_run_id"] == run["register_run_id"]
     assert got["register"] == {"window_start_year": 2025, "window_end_year": 2025, "ann_years": 1}
-    assert close(got["document"], sample("rg2-b")[2])
+    # the table here has no kept_mwh (a database before migration b8d3f1a6c4e2): kept energy reads null, the rest
+    # of the document is the sample's
+    assert close(_without_kept(got["document"]), sample("rg2-b")[2])
+    assert all(
+        r[k] is None
+        for part in ("by_cause", "by_year", "by_turbine")
+        for r in got["document"][part]
+        for k in r
+        if k.startswith("kept")
+    )
     assert sorted((s["trigger"], s["scope"]) for s in got["statuses"]) == sorted(
         [("MKT_02", "FLEET"), (vl["trigger"], vl["scope"])]
     )
@@ -244,3 +263,30 @@ async def test_a_register_key_is_unchanged(db):
     key = {"trigger": "DET_aux", "scope": "T03", "cls": "CONDITIONAL"}
     assert await _act(db, key, staff=False) is not None  # no ledger tables needed, no staff needed
     assert await _act(db, {**key, "scope": "T04"}) is None
+
+
+async def test_kept_energy_is_served_once_the_column_is_there(db):
+    """After the pipeline's migration b8d3f1a6c4e2: kept_mwh per row gives kept energy by cause, year and turbine."""
+    run = await _publish(db)
+    await db.execute(
+        text("ALTER TABLE scada.opportunity_ledger_cause ADD COLUMN kept_mwh double precision")
+    )
+    await db.execute(
+        text(
+            "UPDATE scada.opportunity_ledger_cause SET kept_mwh = CASE WHEN turbine = 'FLEET' THEN NULL "
+            "ELSE 0.5 END"
+        )
+    )
+    await db.commit()
+    doc = (await ScadaLedgerService(db).get(FARM, ASSET))["document"]
+    rows = sample("rg2-b")[0]
+    turbine_rows = [r for r in rows if r["turbine"] != "FLEET"]
+    assert sum(r["kept_mwh_year"] or 0 for r in doc["by_cause"]) * run["years"] == pytest.approx(
+        0.5 * len(turbine_rows)
+    )
+    assert sum(r["kept_mwh"] or 0 for r in doc["by_year"]) == pytest.approx(0.5 * len(turbine_rows))
+    assert sum(r["kept_mwh_year"] for r in doc["by_turbine"]) * run["years"] == pytest.approx(
+        0.5 * len(turbine_rows)
+    )
+    fleet = {r["cause"] for r in rows if r["turbine"] == "FLEET"}
+    assert all(r["kept_mwh_year"] is None for r in doc["by_cause"] if r["cause"] in fleet)
