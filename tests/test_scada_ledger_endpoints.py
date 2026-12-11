@@ -15,7 +15,7 @@ from app.core.deps import (
 )
 from app.core.scada_access import get_ledger_reader
 from app.services.scada_ledger_service import ScadaLedgerService, build_document
-from tests.test_scada_ledger_document import close, sample
+from tests.test_scada_ledger_document import close, sample, with_kept_defaults
 
 PREFIX = "/scada/ledger"
 
@@ -109,7 +109,7 @@ def test_returns_the_typed_document_and_statuses(client, enabled, ledgers):
     body = r.json()
     assert body["status"] == "ok" and body["register_run_id"] == body["current_register_run_id"]
     assert body["register"] == {"window_start_year": 2025, "window_end_year": 2025, "ann_years": 1}
-    assert close(body["document"], sample("rg2-b")[2])
+    assert close(body["document"], with_kept_defaults(sample("rg2-b")[2]))
     assert body["statuses"][0]["scope"] == "VL:downtime_fault"
 
 

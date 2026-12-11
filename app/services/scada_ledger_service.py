@@ -56,10 +56,13 @@ _RUNS_SQL = """
     WHERE l.farm = :farm {asset}
     ORDER BY l.asset_code
 """
+# kept_mwh (the energy behind value, for the energy view) is read through to_jsonb so that a database without the
+# column yet (pipeline migration b8d3f1a6c4e2) reads null instead of failing: deploy order never breaks the page.
 _ROWS_SQL = """
-    SELECT year, turbine, cause, value, claimed_mwh, claims, summed
-    FROM scada.opportunity_ledger_cause
-    WHERE farm = :farm AND asset_code = :asset AND run_id = :run_id
+    SELECT c.year, c.turbine, c.cause, c.value, c.claimed_mwh, c.claims, c.summed,
+           (to_jsonb(c) ->> 'kept_mwh')::double precision AS kept_mwh
+    FROM scada.opportunity_ledger_cause c
+    WHERE c.farm = :farm AND c.asset_code = :asset AND c.run_id = :run_id
 """
 # The asset's finding statuses; the actor as ScadaOpportunityService derives it.
 _STATUSES_SQL = """
@@ -145,14 +148,25 @@ def _grouped(rows: List[Dict[str, Any]], key) -> List[Tuple[Any, List[Dict[str, 
 
 def build_document(rows: List[Dict[str, Any]], run: Dict[str, Any]) -> Dict[str, Any]:
     """The document, from the two tables alone (the run row carries its cause list). A port of the pipeline's
-    ``ledger.format.document``."""
+    ``ledger.format.document``. Kept energy (``kept_mwh``, ``kept_mwh_year``: the energy behind the value, null for
+    a cause with none and for runs published before it) is given when the rows carry the field, as the database's
+    always do."""
     years, cat = run["years"], run["catalog"]
+    has_kept = any("kept_mwh" in r for r in rows)
+
+    def kept(key: str, g: List[Dict[str, Any]], scale: float = 1.0) -> Dict[str, Optional[float]]:
+        if not has_kept:
+            return {}
+        m = _total(r.get("kept_mwh") for r in g)
+        return {key: None if m is None else m / scale}
+
     by_year = [
         {
             "year": y,
             "cause": c,
             "value": sum(r["value"] for r in g),
             "claimed_mwh": _total(r["claimed_mwh"] for r in g),
+            **kept("kept_mwh", g),
             "claims": _total(r["claims"] for r in g),
         }
         for (y, c), g in _grouped(rows, lambda r: (r["year"], r["cause"]))
@@ -165,10 +179,16 @@ def build_document(rows: List[Dict[str, Any]], run: Dict[str, Any]) -> Dict[str,
                 "cause": c,
                 "value_year": sum(r["value"] for r in g) / years,
                 "claimed_mwh_year": None if mwh is None else mwh / years,
+                **kept("kept_mwh_year", g, years),
             }
         )
     by_turbine = [
-        {"turbine": t, "cause": c, "value_year": sum(r["value"] for r in g) / years}
+        {
+            "turbine": t,
+            "cause": c,
+            "value_year": sum(r["value"] for r in g) / years,
+            **kept("kept_mwh_year", g, years),
+        }
         for (t, c), g in _grouped(
             rows, lambda r: None if r["turbine"] == FLEET else (r["turbine"], r["cause"])
         )
