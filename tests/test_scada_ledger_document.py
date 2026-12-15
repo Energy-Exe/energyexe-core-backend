@@ -75,10 +75,16 @@ def test_the_document_adds_up(build):
     assert "catalog" not in doc["run"] and doc["causes"] == run["catalog"]["causes"]
 
 
+def with_kept_defaults(doc):
+    """The document as the response model returns it: kept energy null where the rows carry none."""
+    keys = {"by_cause": "kept_mwh_year", "by_year": "kept_mwh", "by_turbine": "kept_mwh_year"}
+    return {**doc, **{p: [{**r, k: r.get(k)} for r in doc[p]] for p, k in keys.items()}}
+
+
 @pytest.mark.parametrize("build", BUILDS)
 def test_the_document_fits_the_response_model(build):
     _, _, doc = sample(build)
-    assert close(LedgerDocument.model_validate(doc).model_dump(), doc)
+    assert close(LedgerDocument.model_validate(doc).model_dump(), with_kept_defaults(doc))
 
 
 def test_status_keys_are_the_catalogs():
@@ -99,3 +105,26 @@ def test_the_default_build_d_shows_degradation_but_does_not_add_it():
         assert round(run["headline_year"], 2) == headline
         deg = [r for r in rows if r["cause"].endswith(":degradation")]
         assert deg and not any(r["summed"] for r in deg)
+
+
+def test_kept_energy_is_given_when_the_rows_carry_it():
+    rows, run, doc = sample("rg2-b")
+    assert not any(k.startswith("kept") for r in build_document(rows, run)["by_cause"] for k in r)
+    with_kept = [{**r, "kept_mwh": None if r["turbine"] == "FLEET" else 2.0} for r in rows]
+    got = build_document(with_kept, run)
+    LedgerDocument.model_validate(got)
+    n = sum(1 for r in rows if r["turbine"] != "FLEET")
+    assert sum(r["kept_mwh_year"] or 0 for r in got["by_cause"]) * run["years"] == pytest.approx(
+        2.0 * n
+    )
+    assert sum(r["kept_mwh"] or 0 for r in got["by_year"]) == pytest.approx(2.0 * n)
+    assert sum(r["kept_mwh_year"] for r in got["by_turbine"]) * run["years"] == pytest.approx(
+        2.0 * n
+    )
+    fleet = {r["cause"] for r in rows if r["turbine"] == "FLEET"}
+    assert fleet and all(r["kept_mwh_year"] is None for r in got["by_cause"] if r["cause"] in fleet)
+    # the value side is untouched
+    assert close(
+        [{k: v for k, v in r.items() if k != "kept_mwh_year"} for r in got["by_cause"]],
+        doc["by_cause"],
+    )

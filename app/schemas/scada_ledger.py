@@ -137,6 +137,8 @@ class LedgerByCause(BaseModel):
     cause: str
     value_year: float
     claimed_mwh_year: Optional[float]
+    # the energy behind value_year (counted once); null for a cause with none (MKT_02, FIN_05) and older runs
+    kept_mwh_year: Optional[float] = None
 
 
 class LedgerByYear(BaseModel):
@@ -144,6 +146,7 @@ class LedgerByYear(BaseModel):
     cause: str
     value: float
     claimed_mwh: Optional[float]
+    kept_mwh: Optional[float] = None
     claims: Optional[int]
 
 
@@ -151,6 +154,7 @@ class LedgerByTurbine(BaseModel):
     turbine: str
     cause: str
     value_year: float
+    kept_mwh_year: Optional[float] = None
 
 
 class LedgerDocument(BaseModel):

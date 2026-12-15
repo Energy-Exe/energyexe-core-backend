@@ -296,6 +296,79 @@ def attach_condition_labels(
     return items
 
 
+# Energy behind a register line (the Money / Energy view of Value in Play). The register stores money only; the
+# line's findings (scada.opportunity_record, record_kind 'finding') carry the energy each turbine or turbine-year lost.
+# A line's energy is read only when EVERY one of its findings carries a figure: one withheld or unmeasured finding and
+# the sum would read low, so the line gets no energy rather than a partial one.
+_LINE_ENERGY_SQL = """
+    SELECT x.action_trigger AS trigger, x.action_cls AS cls,
+           COUNT(*) AS n, COUNT(x.energy_mwh) AS n_energy, SUM(x.energy_mwh) AS mwh,
+           BOOL_AND(x.scope_kind = 'TURB_YR') AS per_year
+    FROM scada.opportunity_record x
+    WHERE x.farm = :farm AND x.asset_code = :asset AND x.run_id = :run_id
+      AND x.record_kind = 'finding' AND x.action_scope = 'FLEET'
+    GROUP BY x.action_trigger, x.action_cls
+"""
+
+# The same findings split by calendar year, for lines whose findings are all per turbine-year (TURB_YR).
+_YEAR_ENERGY_SQL = """
+    SELECT x.action_trigger AS trigger, x.action_cls AS cls,
+           CAST(EXTRACT(YEAR FROM x.period_start) AS INTEGER) AS year, SUM(x.energy_mwh) AS mwh
+    FROM scada.opportunity_record x
+    WHERE x.farm = :farm AND x.asset_code = :asset AND x.run_id = :run_id
+      AND x.record_kind = 'finding' AND x.action_scope = 'FLEET' AND x.period_start IS NOT NULL
+    GROUP BY x.action_trigger, x.action_cls, CAST(EXTRACT(YEAR FROM x.period_start) AS INTEGER)
+"""
+
+
+def complete_lines(stats: List[Dict[str, Any]]) -> Dict[tuple, Dict[str, Any]]:
+    """The lines whose every finding carries energy, keyed by (trigger, cls)."""
+    return {
+        (s["trigger"], s["cls"]): s
+        for s in stats
+        if s.get("n") and s.get("n_energy") == s.get("n") and s.get("mwh") is not None
+    }
+
+
+def attach_line_energy(
+    items: List[Dict[str, Any]], stats: List[Dict[str, Any]], ann_years: Any
+) -> List[Dict[str, Any]]:
+    """Set ``energy_mwh_year`` on each FLEET line: its findings' energy over the record, per year (the same
+    averaging as ``gbp_year``). None on per-turbine rows, on a line with no complete energy, and with no years.
+    """
+    lines = complete_lines(stats)
+    years = float(ann_years) if ann_years else 0.0
+    for item in items:
+        hit = (
+            lines.get((item.get("trigger"), item.get("cls")))
+            if item.get("scope") == "FLEET"
+            else None
+        )
+        item["energy_mwh_year"] = float(hit["mwh"]) / years if hit and years > 0 else None
+    return items
+
+
+def fill_year_energy(
+    rows: List[Dict[str, Any]], stats: List[Dict[str, Any]], by_year: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
+    """Fill a by-year row's missing ``energy_mwh`` from its line's findings, when every finding of the line is
+    one turbine-year and carries energy. A row the pipeline already gave energy keeps it; a year with no
+    finding stays None (not 0)."""
+    lines = {k for k, s in complete_lines(stats).items() if s.get("per_year")}
+    per_year = {
+        (y["trigger"], y["cls"], int(y["year"])): y["mwh"]
+        for y in by_year
+        if y.get("mwh") is not None
+    }
+    for row in rows:
+        if row.get("energy_mwh") is not None or (row.get("trigger"), row.get("cls")) not in lines:
+            continue
+        mwh = per_year.get((row.get("trigger"), row.get("cls"), int(row["year"])))
+        if mwh is not None:
+            row["energy_mwh"] = float(mwh)
+    return rows
+
+
 def class_summary(n: int, gbp: Any, not_assessed: Any) -> Dict[str, Any]:
     """One class's rollup. ``gbp`` is the SQL SUM over the additive lines that carry a figure (NULL when none
     does): a class whose additive lines are all declared not assessed has no amount; a class with no additive
@@ -398,6 +471,7 @@ class ScadaOpportunityService:
             await self.condition_labels(farm, asset) if await scada_records_present(self.db) else []
         )
         attach_condition_labels(items, labels)
+        await self._attach_energy(farm, asset, summary, items)
         # COUNT stays on the base join — the lifecycle and line-name LEFT JOINs are 1:1 so they can't change it.
         total = (
             await self.db.execute(text(f"SELECT COUNT(*) FROM {join} WHERE {where}"), params)
@@ -473,7 +547,29 @@ class ScadaOpportunityService:
             {"farm": farm, "asset": asset, "id": id},
         )
         found = row.fetchone()
-        return run_wording(dict(found._mapping)) if found else None
+        if found is None:
+            return None
+        item = run_wording(dict(found._mapping))
+        await self._attach_energy(farm, asset, await self.summary(farm, asset), [item])
+        return item
+
+    async def _energy_stats(
+        self, farm: str, asset: str, run_id: Optional[str]
+    ) -> List[Dict[str, Any]]:
+        """Per-line finding energy of the asset's current run; empty where the record table is absent."""
+        if not run_id or not await scada_records_present(self.db):
+            return []
+        rows = await self.db.execute(
+            text(_LINE_ENERGY_SQL), {"farm": farm, "asset": asset, "run_id": run_id}
+        )
+        return [dict(r._mapping) for r in rows.fetchall()]
+
+    async def _attach_energy(
+        self, farm: str, asset: str, summary: Optional[Dict[str, Any]], items: List[Dict[str, Any]]
+    ) -> None:
+        run_id = summary.get("run_id") if summary else None
+        stats = await self._energy_stats(farm, asset, run_id)
+        attach_line_energy(items, stats, summary.get("ann_years") if summary else None)
 
     async def by_year(self, farm: str, asset: str) -> Optional[Dict[str, Any]]:
         """The per-year view (EPR-131): run provenance + (year, trigger) rows + totals + trend.
@@ -507,6 +603,12 @@ class ScadaOpportunityService:
         ]
         if not rows:
             return None
+        stats = await self._energy_stats(farm, asset, run.run_id)
+        if stats:
+            years = await self.db.execute(
+                text(_YEAR_ENERGY_SQL), {"farm": farm, "asset": asset, "run_id": run.run_id}
+            )
+            fill_year_energy(rows, stats, [dict(y._mapping) for y in years.fetchall()])
         trend = [
             dict(r._mapping)
             for r in (

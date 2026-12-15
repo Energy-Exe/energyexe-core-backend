@@ -212,3 +212,6 @@ infra/lambda/*.zip
 
 # Isolated local preview process metadata and logs
 .local/
+
+# the value-ledger format samples the ledger tests read (copied from the pipeline; see the folder README)
+!tests/fixtures/value_ledger/*/cause_rows.csv
