@@ -55,7 +55,12 @@ generation import failed 26 nights with a single email:
 Both per-job alarms count lines the trigger Lambda prints (log group
 `/aws/lambda/energyexe-core-backend-trigger-import`). Read timeouts are not counted as failures:
 `entsoe-prices-daily` runs 4–8 minutes, longer than one attempt waits (270 s), on about half the
-nights, and its retry then finds the job running or finished. Two limits to know: a job that
+nights, and its retry then finds the job running or finished. "Finished" is a guard of its own
+since December 2026: a scheduled re-trigger gets back a run of the same job and the same dates
+that succeeded in the last 15 minutes, and no second import starts. Before that, a run of
+270–330 s ended between the timeout and the retry and was run again (9 of 31 nights, 11 extra runs;
+on 2026-12-16 three runs in a row, and a false failure in the queue). A backfill with explicit
+dates always runs. Two limits to know: a job that
 fails *after* the Lambda stopped waiting is not seen by the failure alarm (only
 `entsoe-prices-daily` is slow enough), and Taipower failing every hour emails once. To find the
 reason for a failure, read the job's error on the admin Import jobs page: the import scripts print

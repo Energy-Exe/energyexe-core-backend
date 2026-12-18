@@ -361,6 +361,24 @@ async def trigger_scheduled_job(
                 )
                 return ImportJobResponse.model_validate(inflight)
 
+            if start is None:
+                # The same scheduled run finished moments ago (the Lambda gave up
+                # waiting at 270 s and its retry arrived after the import ended).
+                # Hand back the finished row: the retry then logs the real
+                # outcome, and the import is not run a second time. A backfill
+                # with explicit dates always runs.
+                finished = await service.find_recent_success_scheduled(
+                    job_name, import_start, import_end
+                )
+                if finished is not None:
+                    logger.info(
+                        "import_trigger_dedup_finished",
+                        job_name=job_name,
+                        job_id=finished.id,
+                        status=finished.status,
+                    )
+                    return ImportJobResponse.model_validate(finished)
+
             job = await service.create_job(
                 job_request,
                 user_id=None,
