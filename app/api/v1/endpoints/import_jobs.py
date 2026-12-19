@@ -26,6 +26,7 @@ from app.services.import_catch_up import (
     CatchUpRule,
     day_bounds_utc,
     hourly_row_counts,
+    import_days,
     short_days,
 )
 from app.services.import_job_service import ImportJobService
@@ -234,15 +235,22 @@ async def _catch_up_short_days(
 ) -> List[int]:
     """Import the days before ``tonight`` that the source left short. Returns the job ids.
 
-    Each day is its own job row (job_metadata trigger "catch_up"), oldest first.
-    A day the source still does not have fails in a few seconds and is asked
-    again the next night, until it leaves the rule's lookback window.
+    A short day is a day in the source's own clock; what is imported is every
+    UTC day that overlaps it (see ``import_days``), each as its own job row
+    (job_metadata trigger "catch_up"), oldest first. A day the source still
+    does not have fails in a few seconds and is asked again the next night,
+    until it leaves the rule's lookback window.
     """
     first_day = tonight - timedelta(days=rule.lookback_days)
     last_day = tonight - timedelta(days=1)
     start, end = day_bounds_utc(first_day, last_day, rule.timezone)
     counts = await hourly_row_counts(db, source, start, end)
-    days = short_days(counts, rule, first_day, last_day)
+    # Tonight's own day has just been imported by the run that called this.
+    days = [
+        day
+        for day in import_days(short_days(counts, rule, first_day, last_day), rule.timezone)
+        if day < tonight
+    ]
     if not days:
         return []
 

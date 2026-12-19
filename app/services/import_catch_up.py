@@ -82,6 +82,27 @@ def day_bounds_utc(first_day: date, last_day: date, tz_name: str) -> Tuple[datet
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
 
 
+def import_days(short: Iterable[date], tz_name: str) -> List[date]:
+    """UTC calendar days that overlap the source's days ``short``, oldest first, each once.
+
+    One import call fetches one UTC day, and a source's own day can lie across
+    two of them. In British Summer Time the first hour of Elexon's day is the
+    last hour of the UTC day before: that hour arrives with the call for the
+    day before, and when that call ran before Elexon had published the late
+    day, re-importing the late day alone leaves the hour missing (seen on
+    2 and 11 September 2026).
+    """
+    days = set()
+    for day in short:
+        start, end = day_bounds_utc(day, day, tz_name)
+        current = start.date()
+        last = (end - timedelta(microseconds=1)).date()
+        while current <= last:
+            days.add(current)
+            current += timedelta(days=1)
+    return sorted(days)
+
+
 async def hourly_row_counts(
     db: AsyncSession, source: str, start: datetime, end: datetime
 ) -> List[Tuple[datetime, int]]:

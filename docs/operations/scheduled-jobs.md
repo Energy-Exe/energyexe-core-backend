@@ -81,6 +81,13 @@ the 60 days before, in the source's own calendar (Europe/London for Elexon). A d
 than half the usual day (the median of the days that hold rows) is short, and each short day is
 imported again, oldest first, as its own job row marked `"trigger": "catch_up"`.
 
+One import call fetches one UTC day, and a source's own day can lie across two of them. In British
+Summer Time midnight to 01:00 UK time is 23:00 UTC of the day before, so that hour arrives with
+the call for the day before. The catch-up therefore imports every UTC day that overlaps a short
+day: one call in winter, two in summer. **A manual backfill of a UK summer day needs the same two
+calls** (the day and the day before); the day alone leaves its first hour missing, as on 2 and
+11 September 2026.
+
 - A day the source still lacks fails in a few seconds and is asked again the next night, until it
   arrives or is older than 60 days. These rows raise no alarm, and the admin "latest run" for the
   job leaves them out; the admin count of failures in the last 24 hours does include them, which

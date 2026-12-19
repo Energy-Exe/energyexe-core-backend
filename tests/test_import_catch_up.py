@@ -19,6 +19,7 @@ from app.services.import_catch_up import (
     CatchUpRule,
     day_bounds_utc,
     hourly_row_counts,
+    import_days,
     short_days,
 )
 from app.services.import_job_service import ImportJobService
@@ -114,6 +115,35 @@ def test_day_bounds_follow_the_source_s_clock():
     )
 
 
+def test_in_winter_a_short_uk_day_is_one_import_day():
+    assert import_days([date(2026, 12, 8)], "Europe/London") == [date(2026, 12, 8)]
+
+
+def test_in_summer_a_short_uk_day_also_needs_the_day_before():
+    """2 and 11 September 2026 stayed one hour short after a backfill of the day alone.
+
+    Midnight to 01:00 UK time is 23:00 UTC of the day before, and an import
+    call fetches one UTC day.
+    """
+    assert import_days([date(2026, 9, 11)], "Europe/London") == [
+        date(2026, 9, 10),
+        date(2026, 9, 11),
+    ]
+
+
+def test_import_days_are_listed_once_oldest_first():
+    late = [date(2026, 9, 18), date(2026, 9, 15), date(2026, 9, 16), date(2026, 9, 17)]
+    assert import_days(late, "Europe/London") == [date(2026, 9, d) for d in (14, 15, 16, 17, 18)]
+
+
+def test_import_days_follow_any_source_clock():
+    assert import_days([date(2026, 12, 1)], "Asia/Taipei") == [
+        date(2026, 11, 30),
+        date(2026, 12, 1),
+    ]
+    assert import_days([], "Europe/London") == []
+
+
 async def test_hourly_row_counts_reads_one_source_inside_the_window():
     db = MagicMock()
     hour = datetime(2026, 12, 7, 5, tzinfo=timezone.utc)
@@ -171,8 +201,27 @@ async def _trigger(job_name, **kwargs):
     return await endpoint.trigger_scheduled_job(job_name, db=MagicMock(), **kwargs)
 
 
+WINTER_NIGHT = datetime(2026, 12, 19, 22, 20, tzinfo=timezone.utc)  # imports 9 December
+SUMMER_NIGHT = datetime(2026, 9, 22, 22, 20, tzinfo=timezone.utc)  # imports 12 September
+
+
+def _set_clock(monkeypatch, now: datetime) -> None:
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz is not None else now.replace(tzinfo=None)
+
+    monkeypatch.setattr(endpoint, "datetime", _Clock)
+
+
+@pytest.fixture(autouse=True)
+def _winter_night(monkeypatch):
+    """The trigger tests run on a fixed night: which days go back depends on the UK clock."""
+    _set_clock(monkeypatch, WINTER_NIGHT)
+
+
 def _tonight() -> date:
-    return (datetime.now(timezone.utc) - timedelta(days=10)).date()
+    return (WINTER_NIGHT - timedelta(days=10)).date()
 
 
 async def test_the_nightly_run_goes_back_for_a_day_the_source_left_empty(stubs):
@@ -282,6 +331,48 @@ async def test_a_day_the_source_still_lacks_does_not_stop_the_next_one(stubs, mo
         ImportJobStatus.FAILED,
         ImportJobStatus.SUCCESS,
     ]
+
+
+async def test_in_summer_the_nightly_run_also_asks_for_the_day_before_a_late_day(
+    stubs, monkeypatch
+):
+    created, counts = stubs
+    _set_clock(monkeypatch, SUMMER_NIGHT)
+    tonight = date(2026, 9, 12)
+    # Elexon's day 11 September, in UTC: 10 September 23:00 to 11 September 23:00.
+    gone_from, gone_to = day_bounds_utc(date(2026, 9, 11), date(2026, 9, 11), "Europe/London")
+    counts.return_value = [
+        (hour, n)
+        for hour, n in hours(tonight - timedelta(days=61), tonight - timedelta(days=1))
+        if not gone_from <= hour < gone_to
+    ]
+
+    await _trigger("elexon-daily")
+
+    assert [r.import_start_date.date() for r in created] == [
+        tonight,
+        date(2026, 9, 10),
+        date(2026, 9, 11),
+    ]
+
+
+async def test_tonight_s_own_day_is_not_imported_a_second_time(stubs):
+    """West of UTC a source day runs into the next UTC day, which can be tonight's."""
+    created, counts = stubs
+    rule = CatchUpRule(lookback_days=30, timezone="America/New_York")
+    tonight = date(2026, 12, 9)
+    gone_from, gone_to = day_bounds_utc(date(2026, 12, 8), date(2026, 12, 8), rule.timezone)
+    counts.return_value = [
+        (hour, n)
+        for hour, n in hours(tonight - timedelta(days=31), tonight)
+        if not gone_from <= hour < gone_to
+    ]
+
+    await endpoint._catch_up_short_days(
+        ImportJobService(MagicMock()), MagicMock(), "some-daily", "SOME", rule, tonight
+    )
+
+    assert [r.import_start_date.date() for r in created] == [date(2026, 12, 8)]
 
 
 async def test_no_new_day_starts_once_the_time_is_spent(stubs):

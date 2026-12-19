@@ -200,3 +200,10 @@ had published 7 and 9 December and nothing for the 8th, for any unit.
   [`docs/operations/scheduled-jobs.md`](../operations/scheduled-jobs.md)).
 - Redriving the failed event from the queue does nothing useful here: the Lambda takes no date, so
   a redrive asks for "today minus 10" of the day it is redriven, not for the day that failed.
+- **Count hours, not only days, after a backfill.** The backfill of 2 and 11 September left each
+  day at 23 of 24 hours. Elexon's API filters on the UTC time of the half-hour, not on the
+  settlement day, so in summer the first UK hour of a day comes with the call for the day before.
+  That call had run before Elexon published the late day. A count per day against "half the usual
+  day" cannot see one missing hour; a count per hour did, and it also showed 16 thin days earlier
+  in 2026 (13 and 16–26 January, 1, 16 and 19 May, 27 June) that the first look, which started on
+  1 September, had not covered.
