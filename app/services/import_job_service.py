@@ -12,6 +12,7 @@ from sqlalchemy import and_, desc, func, or_, select, update, Integer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session_factory
+from app.services.import_catch_up import CATCH_UP_TRIGGER
 from app.models.import_job_execution import (
     ImportJobExecution,
     ImportJobStatus,
@@ -463,10 +464,19 @@ class ImportJobService:
         summaries = []
 
         for job_name in job_names:
-            # Get latest execution
+            # Get latest execution. A catch-up row (the nightly run going back
+            # for a day the source published late) is left out: while the source
+            # still lacks that day its row fails every night, and it would hide
+            # tonight's own result.
             latest_result = await self.db.execute(
                 select(ImportJobExecution)
                 .where(ImportJobExecution.job_name == job_name)
+                .where(
+                    func.coalesce(
+                        ImportJobExecution.job_metadata["trigger"].as_string(), ""
+                    )
+                    != CATCH_UP_TRIGGER
+                )
                 .order_by(desc(ImportJobExecution.created_at))
                 .limit(1)
             )

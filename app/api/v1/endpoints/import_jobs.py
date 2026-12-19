@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_active_user, get_db
 from app.models.user import User
-from app.models.import_job_execution import ImportJobType
+from app.models.import_job_execution import ImportJobStatus, ImportJobType
 from app.schemas.import_job import (
     ImportJobCreate,
     ImportJobExecuteRequest,
@@ -20,6 +20,13 @@ from app.schemas.import_job import (
     ImportJobResponse,
     ImportJobRetryRequest,
     ImportJobSummary,
+)
+from app.services.import_catch_up import (
+    CATCH_UP_TRIGGER,
+    CatchUpRule,
+    day_bounds_utc,
+    hourly_row_counts,
+    short_days,
 )
 from app.services.import_job_service import ImportJobService
 
@@ -217,6 +224,60 @@ async def get_system_health(
         raise HTTPException(status_code=500, detail="Failed to get system health")
 
 
+async def _catch_up_short_days(
+    service: ImportJobService,
+    db: AsyncSession,
+    job_name: str,
+    source: str,
+    rule: CatchUpRule,
+    tonight: date,
+) -> List[int]:
+    """Import the days before ``tonight`` that the source left short. Returns the job ids.
+
+    Each day is its own job row (job_metadata trigger "catch_up"), oldest first.
+    A day the source still does not have fails in a few seconds and is asked
+    again the next night, until it leaves the rule's lookback window.
+    """
+    first_day = tonight - timedelta(days=rule.lookback_days)
+    last_day = tonight - timedelta(days=1)
+    start, end = day_bounds_utc(first_day, last_day, rule.timezone)
+    counts = await hourly_row_counts(db, source, start, end)
+    days = short_days(counts, rule, first_day, last_day)
+    if not days:
+        return []
+
+    started = asyncio.get_running_loop().time()
+    job_ids: List[int] = []
+    for day in days:
+        if asyncio.get_running_loop().time() - started >= rule.budget_seconds:
+            logger.info(
+                "import_catch_up_budget_spent",
+                job_name=job_name,
+                days_left=[d.isoformat() for d in days[len(job_ids):]],
+            )
+            break
+        job = await service.create_job(
+            ImportJobCreate(
+                source=source,
+                import_start_date=datetime.combine(day, datetime.min.time()),
+                import_end_date=datetime.combine(day, datetime.max.time()).replace(microsecond=0),
+                job_metadata={"job_config": job_name, "trigger": CATCH_UP_TRIGGER},
+            ),
+            user_id=None,
+            job_type=ImportJobType.SCHEDULED,
+        )
+        job_ids.append(job.id)
+        outcome = await service.execute_job(job.id)
+        logger.info(
+            "import_catch_up_day",
+            job_name=job_name,
+            day=day.isoformat(),
+            job_id=job.id,
+            status=outcome.status,
+        )
+    return job_ids
+
+
 # Public endpoint for automated triggers (GitHub Actions, external cron services)
 @router.post("/trigger/{job_name}", response_model=ImportJobResponse)
 async def trigger_scheduled_job(
@@ -263,6 +324,10 @@ async def trigger_scheduled_job(
         "elexon-daily": {
             "source": "ELEXON",
             "delay_days": 10,  # ELEXON has 10-day publication lag
+            # Elexon sometimes has nothing for a day at day + 10 and fills it
+            # later (five September 2026 days, 8 December 2026). The nightly
+            # run goes back for such days.
+            "catch_up": CatchUpRule(lookback_days=60, timezone="Europe/London"),
         },
         "taipower-hourly": {
             "source": "Taipower",
@@ -395,8 +460,23 @@ async def trigger_scheduled_job(
         # manual workflow both key on it). execute_job waits for the import on a
         # worker thread, so the event loop keeps serving meanwhile.
         result = await service.execute_job(job.id)
+        response = ImportJobResponse.model_validate(result)
 
-        return ImportJobResponse.model_validate(result)
+        # Tonight's day is in. Go back for earlier days the source left short.
+        # Only on a scheduled run that succeeded: a failed run is retried by the
+        # Lambda and must not repeat the catch-up on every retry, and a backfill
+        # does what it was asked and no more. Whatever happens here, the answer
+        # stays tonight's row, which is what the Lambda and the alarms read.
+        rule = config.get("catch_up")
+        if rule is not None and start is None and result.status == ImportJobStatus.SUCCESS:
+            try:
+                await _catch_up_short_days(
+                    service, db, job_name, config["source"], rule, import_start.date()
+                )
+            except Exception as exc:  # noqa: BLE001 - never fail tonight's run for it
+                logger.error("import_catch_up_failed", job_name=job_name, error=str(exc))
+
+        return response
 
     except HTTPException:
         raise
