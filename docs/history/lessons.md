@@ -170,3 +170,40 @@ Lessons:
 - An alarm on a level ("queue not empty") emails once. For a nightly job, alarm on the event ("this run failed") so that every failed night sends an email, and put the job's name in the alarm name.
 - Before adding an alarm on log lines, count those lines over a month. The first design here would have fired on about half the nights, because the slow ENTSOE price import routinely outlasts the trigger's wait and logs a timeout that is not a failure.
 
+## 2026-12-18 — A retry that arrives after the work finished must not start it again
+
+On 2026-12-16 the queue of failed schedules held one event for `entsoe-prices-daily`, and a day later the "no run for 26 hours" alarm fired. Nothing had failed: the import ran three times that night and succeeded each time. The trigger Lambda waits 270 seconds for an answer and Lambda retries about a minute later. The endpoint's guard only recognised a run that was still running. The first run took 324 seconds and ended 4 seconds before the retry, so the retry started the import again; that one took 302 seconds, and the third 297. All three attempts timed out, so the event went to the queue, and no attempt printed the line the "it ran" alarm counts.
+
+It had been happening quietly since the import slowed down in late October (about 80 seconds in September, about 300 in December): 9 of 31 nights ran the import two or three times (11 extra runs). Only the night when every run was slower than 270 seconds raised an alarm.
+
+Lessons:
+
+- A guard against duplicates has to cover "just finished" as well as "still running". A retry is sent because the caller stopped waiting, and the work often ends in exactly that gap.
+- Reuse only a success, and only for the same dates. A failed run must be retried, and a backfill is different work.
+- When a wait limit sits close to how long the job takes, the outcome depends on a few seconds. Watch the duration of a job, and not only whether it failed.
+- Before concluding that data is missing, count the rows per day. Both alarms described a failure; the table showed every day complete.
+
+## 2026-12-19 — A daily import that never looks back loses every day its source publishes late
+
+On 18 December `elexon-daily` asked Elexon for 8 December and got nothing, nine times (three
+attempts in each of three Lambda invocations). Three alarms fired and all three were right: Elexon
+had published 7 and 9 December and nothing for the 8th, for any unit.
+
+- **Ask the source directly before touching our code.** The same request against Elexon's public
+  API for the days around the gap showed in a minute that the day was empty at the source and that
+  our request was sound.
+- **Look for earlier cases in the tables, not only in the alarms.** Counting rows per day showed
+  2, 11 and 15–18 September 2026 empty or nearly empty. Those nights failed the same way before
+  the per-job alarms existed; Elexon filled the days later and nothing went back for them.
+- **A job that imports "today minus N" needs a way back.** The nightly run now re-asks for days
+  that hold less than half the usual number of rows (see "Late days" in
+  [`docs/operations/scheduled-jobs.md`](../operations/scheduled-jobs.md)).
+- Redriving the failed event from the queue does nothing useful here: the Lambda takes no date, so
+  a redrive asks for "today minus 10" of the day it is redriven, not for the day that failed.
+- **Count hours, not only days, after a backfill.** The backfill of 2 and 11 September left each
+  day at 23 of 24 hours. Elexon's API filters on the UTC time of the half-hour, not on the
+  settlement day, so in summer the first UK hour of a day comes with the call for the day before.
+  That call had run before Elexon published the late day. A count per day against "half the usual
+  day" cannot see one missing hour; a count per hour did, and it also showed 16 thin days earlier
+  in 2026 (13 and 16–26 January, 1, 16 and 19 May, 27 June) that the first look, which started on
+  1 September, had not covered.

@@ -12,6 +12,7 @@ from sqlalchemy import and_, desc, func, or_, select, update, Integer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session_factory
+from app.services.import_catch_up import CATCH_UP_TRIGGER
 from app.models.import_job_execution import (
     ImportJobExecution,
     ImportJobStatus,
@@ -33,6 +34,14 @@ logger = structlog.get_logger()
 # Lambda's async-retry spread (<= 30 min). Anything older is treated as wedged:
 # the 1 h subprocess timeout or the boot sweeper will fail it.
 INFLIGHT_GUARD_WINDOW = timedelta(minutes=30)
+# A scheduled re-trigger that lands just after the run it was checking on has
+# finished gets that finished row instead of starting the import again. The
+# trigger Lambda stops waiting after 270 s and its async retry arrives about a
+# minute later; an import of 270-330 s ends inside that gap, where the in-flight
+# guard no longer sees it (2026-12-16: entsoe-prices-daily ran three times in
+# one night and the third timeout put a false failure in the DLQ). Kept well
+# under an hour so taipower-hourly's next run is never mistaken for a retry.
+RECENT_SUCCESS_GUARD_WINDOW = timedelta(minutes=15)
 SUBPROCESS_TIMEOUT_SECONDS = 3600
 _INFLIGHT_STATUSES = (ImportJobStatus.PENDING, ImportJobStatus.RUNNING)
 
@@ -323,6 +332,34 @@ class ImportJobService:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def find_recent_success_scheduled(
+        self,
+        job_config: str,
+        import_start: datetime,
+        import_end: datetime,
+        window: timedelta = RECENT_SUCCESS_GUARD_WINDOW,
+    ) -> Optional[ImportJobExecution]:
+        """Newest SUCCESS row for a job key and the same import dates, finished inside ``window``.
+
+        Only a success is reused: a failed run must be retried, and a run for
+        other dates (a backfill, yesterday's run) is not the same piece of work.
+        """
+        cutoff = _utcnow() - window
+        stmt = (
+            select(ImportJobExecution)
+            .where(
+                ImportJobExecution.status == ImportJobStatus.SUCCESS,
+                ImportJobExecution.job_metadata["job_config"].as_string() == job_config,
+                ImportJobExecution.import_start_date == import_start,
+                ImportJobExecution.import_end_date == import_end,
+                ImportJobExecution.completed_at >= cutoff,
+            )
+            .order_by(desc(ImportJobExecution.completed_at))
+            .limit(1)
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def retry_job(self, job_id: int, reset_retry_count: bool = False) -> ImportJobExecution:
         """
         Retry a failed job.
@@ -427,10 +464,19 @@ class ImportJobService:
         summaries = []
 
         for job_name in job_names:
-            # Get latest execution
+            # Get latest execution. A catch-up row (the nightly run going back
+            # for a day the source published late) is left out: while the source
+            # still lacks that day its row fails every night, and it would hide
+            # tonight's own result.
             latest_result = await self.db.execute(
                 select(ImportJobExecution)
                 .where(ImportJobExecution.job_name == job_name)
+                .where(
+                    func.coalesce(
+                        ImportJobExecution.job_metadata["trigger"].as_string(), ""
+                    )
+                    != CATCH_UP_TRIGGER
+                )
                 .order_by(desc(ImportJobExecution.created_at))
                 .limit(1)
             )

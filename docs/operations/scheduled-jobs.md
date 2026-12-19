@@ -26,7 +26,7 @@ if they drift.
 |---|---|---|---|---|
 | `taipower-hourly` | `cron(5 * * * ? *)` | hourly :05 | current snapshot (no history endpoint — a missed hour is lost) | `scripts/seeds/raw_generation_data/taipower/import_from_api.py` |
 | `entsoe-daily` | `cron(10 22 * * ? *)` | 22:10 | day − 3 | `scripts/seeds/raw_generation_data/entsoe/import_from_api.py` |
-| `elexon-daily` | `cron(20 22 * * ? *)` | 22:20 | day − 10 | `scripts/seeds/raw_generation_data/elexon/import_from_api.py` |
+| `elexon-daily` | `cron(20 22 * * ? *)` | 22:20 | day − 10, then earlier days still short (see "Late days") | `scripts/seeds/raw_generation_data/elexon/import_from_api.py` |
 | `entsoe-prices-daily` | `cron(30 22 * * ? *)` | 22:30 | day − 2, day-ahead prices | `scripts/seeds/power_prices/import_prices_from_api.py` then `process_to_hourly.py` |
 | `elexon-prices-daily` | `cron(40 22 * * ? *)` | 22:40 | day − 1, GB market index | `scripts/seeds/power_prices/elexon/import_elexon_prices.py` then `process_to_hourly.py --source ELEXON` |
 | `ecb-rates-daily` | `cron(50 22 ? * MON-FRI *)` | 22:50 Mon–Fri | same day | `scripts/seeds/exchange_rates/import_ecb_rates.py` |
@@ -55,12 +55,50 @@ generation import failed 26 nights with a single email:
 Both per-job alarms count lines the trigger Lambda prints (log group
 `/aws/lambda/energyexe-core-backend-trigger-import`). Read timeouts are not counted as failures:
 `entsoe-prices-daily` runs 4–8 minutes, longer than one attempt waits (270 s), on about half the
-nights, and its retry then finds the job running or finished. Two limits to know: a job that
+nights, and its retry then finds the job running or finished. "Finished" is a guard of its own
+since December 2026: a scheduled re-trigger gets back a run of the same job and the same dates
+that succeeded in the last 15 minutes, and no second import starts. Before that, a run of
+270–330 s ended between the timeout and the retry and was run again (9 of 31 nights, 11 extra runs;
+on 2026-12-16 three runs in a row, and a false failure in the queue). A backfill with explicit
+dates always runs. Two limits to know: a job that
 fails *after* the Lambda stopped waiting is not seen by the failure alarm (only
 `entsoe-prices-daily` is slow enough), and Taipower failing every hour emails once. To find the
 reason for a failure, read the job's error on the admin Import jobs page: the import scripts print
 the upstream API's own error there (see "Upstream API changes" in
 [`docs/history/lessons.md`](../history/lessons.md)).
+
+### Late days
+
+A daily job asks its source for one day and never looked back. Elexon sometimes has nothing for a
+day at day − 10 and fills it later: 2 and 15–18 September 2026 failed on their night, were
+published afterwards and stayed empty in our tables for three months; 8 December 2026 failed the
+same way on 18 December. Since December 2026 a job can declare a catch-up rule in the trigger
+endpoint's job table (`CatchUpRule` in `app/services/import_catch_up.py`); `elexon-daily` is the
+only one that does.
+
+After its own day is in, the nightly run counts the source's hourly rows in `generation_data` for
+the 60 days before, in the source's own calendar (Europe/London for Elexon). A day holding less
+than half the usual day (the median of the days that hold rows) is short, and each short day is
+imported again, oldest first, as its own job row marked `"trigger": "catch_up"`.
+
+One import call fetches one UTC day, and a source's own day can lie across two of them. In British
+Summer Time midnight to 01:00 UK time is 23:00 UTC of the day before, so that hour arrives with
+the call for the day before. The catch-up therefore imports every UTC day that overlaps a short
+day: one call in winter, two in summer. **A manual backfill of a UK summer day needs the same two
+calls** (the day and the day before); the day alone leaves its first hour missing, as on 2 and
+11 September 2026.
+
+- A day the source still lacks fails in a few seconds and is asked again the next night, until it
+  arrives or is older than 60 days. These rows raise no alarm, and the admin "latest run" for the
+  job leaves them out; the admin count of failures in the last 24 hours does include them, which
+  is the visible sign that a day is still outstanding. After 60 days the day needs a manual
+  backfill.
+- No new day starts once 150 seconds are spent, so the request ends inside the Lambda's 270 s wait
+  and before the 22:30 job. The days left over are taken the next night.
+- The catch-up runs only after a scheduled run that succeeded: not on a failed run (the Lambda
+  retries those up to nine times), not on a backfill with explicit dates.
+- The answer to the Lambda is always tonight's own row, so the alarms keep meaning "tonight's day".
+- A day that is only slightly short (a unit missing, an hour missing) is not caught.
 
 Manual re-run: GitHub Actions → "Manual Data Import" (`scheduled-imports.yml`,
 `workflow_dispatch` only) or `curl -X POST https://api.energyexe.com/api/v1/import-jobs/trigger/<job>`.

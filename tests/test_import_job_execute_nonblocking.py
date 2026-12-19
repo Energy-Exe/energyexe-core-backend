@@ -17,7 +17,11 @@ from sqlalchemy.dialects import postgresql
 
 from app.models.import_job_execution import ImportJobExecution, ImportJobStatus
 from app.services import import_job_service as svc_mod
-from app.services.import_job_service import INFLIGHT_GUARD_WINDOW, ImportJobService
+from app.services.import_job_service import (
+    INFLIGHT_GUARD_WINDOW,
+    RECENT_SUCCESS_GUARD_WINDOW,
+    ImportJobService,
+)
 
 
 class _Ctx:
@@ -189,3 +193,28 @@ async def test_find_inflight_scheduled_predicate(harness):
     assert "ORDER BY" in sql and "LIMIT" in sql
     cutoff = next(v for v in values if isinstance(v, datetime))
     assert abs((before - INFLIGHT_GUARD_WINDOW) - cutoff) < timedelta(seconds=5)
+
+
+async def test_find_recent_success_scheduled_predicate(harness):
+    service, _, db = harness
+    before = datetime.now(timezone.utc).replace(tzinfo=None)
+    day_start, day_end = datetime(2026, 12, 14), datetime(2026, 12, 14, 23, 59, 59)
+
+    await service.find_recent_success_scheduled("entsoe-prices-daily", day_start, day_end)
+
+    stmt = db.execute.await_args.args[0]
+    compiled = stmt.compile(dialect=postgresql.dialect())
+    sql = str(compiled)
+    values = flat_params(compiled)
+
+    assert "->>" in sql, sql
+    assert "job_config" in values and "entsoe-prices-daily" in values
+    # Only a success is reused: a failed or running row must never be handed back here.
+    assert ImportJobStatus.SUCCESS in values
+    assert ImportJobStatus.FAILED not in values and ImportJobStatus.RUNNING not in values
+    assert day_start in values and day_end in values
+    assert "completed_at >=" in sql and "ORDER BY" in sql and "LIMIT" in sql
+    cutoff = next(v for v in values if isinstance(v, datetime) and v not in (day_start, day_end))
+    assert abs((before - RECENT_SUCCESS_GUARD_WINDOW) - cutoff) < timedelta(seconds=5)
+    # The next hourly Taipower run must never be taken for a retry of the last one.
+    assert RECENT_SUCCESS_GUARD_WINDOW < timedelta(minutes=55)
