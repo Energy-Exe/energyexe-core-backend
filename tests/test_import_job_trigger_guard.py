@@ -9,7 +9,7 @@ methods are stubbed.
 """
 
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -34,6 +34,9 @@ def stubs(monkeypatch):
     create = AsyncMock()
     execute = AsyncMock()
     monkeypatch.setattr(ImportJobService, "find_inflight_scheduled", find)
+    monkeypatch.setattr(
+        ImportJobService, "find_recent_success_scheduled", AsyncMock(return_value=None)
+    )
     monkeypatch.setattr(ImportJobService, "create_job", create)
     monkeypatch.setattr(ImportJobService, "execute_job", execute)
     return find, create, execute
@@ -101,6 +104,9 @@ async def test_concurrent_triggers_serialise_on_the_lock(monkeypatch):
         return make_job(id=job_id, status=ImportJobStatus.SUCCESS)
 
     monkeypatch.setattr(ImportJobService, "find_inflight_scheduled", _find)
+    monkeypatch.setattr(
+        ImportJobService, "find_recent_success_scheduled", AsyncMock(return_value=None)
+    )
     monkeypatch.setattr(ImportJobService, "create_job", _create)
     monkeypatch.setattr(ImportJobService, "execute_job", _execute)
 
@@ -108,6 +114,44 @@ async def test_concurrent_triggers_serialise_on_the_lock(monkeypatch):
 
     assert state["creates"] == 1
     assert sorted([first.status, second.status]) == ["pending", "success"]
+
+
+async def test_retry_after_the_run_finished_gets_the_finished_row(stubs, monkeypatch):
+    """2026-12-16: a 324 s import ended 4 s before the Lambda's retry, which ran it again."""
+    _, create, execute = stubs
+    recent = AsyncMock(
+        return_value=make_job(id=11, status=ImportJobStatus.SUCCESS, records_imported=240)
+    )
+    monkeypatch.setattr(ImportJobService, "find_recent_success_scheduled", recent)
+
+    response = await _trigger("entsoe-prices-daily")
+
+    assert response.id == 11
+    assert response.status == "success"
+    assert response.records_imported == 240
+    create.assert_not_awaited()
+    execute.assert_not_awaited()
+    job_name, import_start, import_end = recent.await_args.args
+    assert job_name == "entsoe-prices-daily"
+    # The same dates the endpoint would have created the job with (one whole day).
+    assert import_end - import_start == timedelta(hours=23, minutes=59, seconds=59)
+
+
+async def test_backfill_runs_even_when_the_same_job_just_finished(stubs, monkeypatch):
+    _, create, execute = stubs
+    recent = AsyncMock(return_value=make_job(id=11, status=ImportJobStatus.SUCCESS))
+    monkeypatch.setattr(ImportJobService, "find_recent_success_scheduled", recent)
+    create.return_value = make_job(id=12)
+    execute.return_value = make_job(id=12, status=ImportJobStatus.SUCCESS)
+
+    response = await _trigger(
+        "entsoe-prices-daily", start=date(2026, 12, 14), end=date(2026, 12, 14)
+    )
+
+    assert response.id == 12
+    recent.assert_not_awaited()
+    create.assert_awaited_once()
+    execute.assert_awaited_once_with(12)
 
 
 async def test_unknown_job_is_still_400(stubs):

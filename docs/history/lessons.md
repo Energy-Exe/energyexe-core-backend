@@ -170,3 +170,15 @@ Lessons:
 - An alarm on a level ("queue not empty") emails once. For a nightly job, alarm on the event ("this run failed") so that every failed night sends an email, and put the job's name in the alarm name.
 - Before adding an alarm on log lines, count those lines over a month. The first design here would have fired on about half the nights, because the slow ENTSOE price import routinely outlasts the trigger's wait and logs a timeout that is not a failure.
 
+## 2026-12-18 — A retry that arrives after the work finished must not start it again
+
+On 2026-12-16 the queue of failed schedules held one event for `entsoe-prices-daily`, and a day later the "no run for 26 hours" alarm fired. Nothing had failed: the import ran three times that night and succeeded each time. The trigger Lambda waits 270 seconds for an answer and Lambda retries about a minute later. The endpoint's guard only recognised a run that was still running. The first run took 324 seconds and ended 4 seconds before the retry, so the retry started the import again; that one took 302 seconds, and the third 297. All three attempts timed out, so the event went to the queue, and no attempt printed the line the "it ran" alarm counts.
+
+It had been happening quietly since the import slowed down in late October (about 80 seconds in September, about 300 in December): 9 of 31 nights ran the import two or three times (11 extra runs). Only the night when every run was slower than 270 seconds raised an alarm.
+
+Lessons:
+
+- A guard against duplicates has to cover "just finished" as well as "still running". A retry is sent because the caller stopped waiting, and the work often ends in exactly that gap.
+- Reuse only a success, and only for the same dates. A failed run must be retried, and a backfill is different work.
+- When a wait limit sits close to how long the job takes, the outcome depends on a few seconds. Watch the duration of a job, and not only whether it failed.
+- Before concluding that data is missing, count the rows per day. Both alarms described a failure; the table showed every day complete.
