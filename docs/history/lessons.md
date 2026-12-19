@@ -182,3 +182,28 @@ Lessons:
 - Reuse only a success, and only for the same dates. A failed run must be retried, and a backfill is different work.
 - When a wait limit sits close to how long the job takes, the outcome depends on a few seconds. Watch the duration of a job, and not only whether it failed.
 - Before concluding that data is missing, count the rows per day. Both alarms described a failure; the table showed every day complete.
+
+## 2026-12-19 — A daily import that never looks back loses every day its source publishes late
+
+On 18 December `elexon-daily` asked Elexon for 8 December and got nothing, nine times (three
+attempts in each of three Lambda invocations). Three alarms fired and all three were right: Elexon
+had published 7 and 9 December and nothing for the 8th, for any unit.
+
+- **Ask the source directly before touching our code.** The same request against Elexon's public
+  API for the days around the gap showed in a minute that the day was empty at the source and that
+  our request was sound.
+- **Look for earlier cases in the tables, not only in the alarms.** Counting rows per day showed
+  2, 11 and 15–18 September 2026 empty or nearly empty. Those nights failed the same way before
+  the per-job alarms existed; Elexon filled the days later and nothing went back for them.
+- **A job that imports "today minus N" needs a way back.** The nightly run now re-asks for days
+  that hold less than half the usual number of rows (see "Late days" in
+  [`docs/operations/scheduled-jobs.md`](../operations/scheduled-jobs.md)).
+- Redriving the failed event from the queue does nothing useful here: the Lambda takes no date, so
+  a redrive asks for "today minus 10" of the day it is redriven, not for the day that failed.
+- **Count hours, not only days, after a backfill.** The backfill of 2 and 11 September left each
+  day at 23 of 24 hours. Elexon's API filters on the UTC time of the half-hour, not on the
+  settlement day, so in summer the first UK hour of a day comes with the call for the day before.
+  That call had run before Elexon published the late day. A count per day against "half the usual
+  day" cannot see one missing hour; a count per hour did, and it also showed 16 thin days earlier
+  in 2026 (13 and 16–26 January, 1, 16 and 19 May, 27 June) that the first look, which started on
+  1 September, had not covered.
