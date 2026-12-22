@@ -2,9 +2,15 @@
 totals and the comma-list split. No DB — the SQLite test suite cannot run scada.* SQL, and these
 totals are computed in Python precisely so chart, table and CSV reconcile by construction."""
 
+import json
 from decimal import Decimal
 
-from app.services.scada_opportunity_service import split_csv, summarise_by_year
+from app.services.scada_opportunity_service import (
+    record_end_year,
+    rows_within_record,
+    split_csv,
+    summarise_by_year,
+)
 
 
 def _row(year, trigger, cls, real, cp, partial=False):
@@ -69,3 +75,56 @@ def test_split_csv():
         "OPS_14",
     ]
     assert split_csv("") == [] and split_csv(None) == []
+
+
+# --- years after the record's last year are not served -------------------------------------------
+
+
+def _statement(end_year):
+    return json.dumps({"period": {"record_start_year": 2022, "record_end_year": end_year}})
+
+
+def test_record_end_year_reads_the_statement_s_own_period():
+    assert record_end_year(_statement(2024)) == 2024
+    # no statement, no period, no end year, or text that is not JSON: no year, so nothing is filtered
+    assert record_end_year(None) is None
+    assert record_end_year("") is None
+    assert record_end_year("{}") is None
+    assert record_end_year(json.dumps({"period": {}})) is None
+    assert record_end_year(json.dumps({"period": None})) is None
+    assert record_end_year("not json") is None
+    assert record_end_year(json.dumps([1, 2])) is None
+
+
+def test_the_interval_stamped_after_the_record_makes_no_year():
+    """A record closing on 1 January 2025 leaves one interval stamped in 2025; a line held flat at its yearly
+    average would make that sliver a bar of its own. The record's last year is 2024, so 2025 is not served.
+    """
+    rows = [
+        _row(2022, "OPS_01", "REALIZED", Decimal("68600118"), None, partial=True),
+        _row(2023, "OPS_01", "REALIZED", Decimal("27476787"), None),
+        _row(2024, "OPS_01", "REALIZED", Decimal("14372334"), None),
+        _row(2025, "OPS_01", "REALIZED", Decimal("3"), None, partial=True),
+        _row(2025, "ADJ_OPS01_OVERLAP", "REALIZED", Decimal("-97755"), None, partial=True),
+    ]
+    kept = rows_within_record(rows, record_end_year(_statement(2024)))
+    assert sorted({r["year"] for r in kept}) == [2022, 2023, 2024]
+    assert [r for r in kept if r["year"] == 2024] == [rows[2]]  # rows are passed through untouched
+    real = [s for s in summarise_by_year(kept) if s["series"] == "real"]
+    assert [s["year"] for s in real] == [2022, 2023, 2024]
+    assert all(s["total"] > 0 for s in real)
+
+
+def test_a_record_that_ends_inside_a_year_keeps_that_year():
+    """Hill of Towie's record ends in May 2026 and its statement says 2026: the partial year stays."""
+    rows = [
+        _row(2025, "OPS_01", "REALIZED", Decimal("432853"), None),
+        _row(2026, "OPS_01", "REALIZED", Decimal("336830"), None, partial=True),
+    ]
+    assert rows_within_record(rows, record_end_year(_statement(2026))) == rows
+
+
+def test_without_an_end_year_or_with_nothing_left_the_rows_are_unchanged():
+    rows = [_row(2025, "OPS_01", "REALIZED", Decimal("3"), None, partial=True)]
+    assert rows_within_record(rows, None) == rows
+    assert rows_within_record(rows, 2024) == rows  # never an empty view because of this rule

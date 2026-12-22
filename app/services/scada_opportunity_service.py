@@ -225,6 +225,32 @@ def parse_statement(row: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def record_end_year(statement_json: Optional[str]) -> Optional[int]:
+    """The last calendar year of the run's record, as its own statement gives it (``period.record_end_year``,
+    inclusive). None when the statement has none or cannot be read, and then nothing is filtered."""
+    try:
+        period = (json.loads(statement_json or "{}") or {}).get("period") or {}
+        year = period.get("record_end_year")
+        return int(year) if year is not None else None
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def rows_within_record(rows: List[Dict[str, Any]], end_year: Optional[int]) -> List[Dict[str, Any]]:
+    """The per-year rows without the years after the record's last year.
+
+    Intervals are stamped at their end, so a record that closes on 1 January leaves one ten-minute interval stamped
+    in the next year. The suite opens a year for it, and a line with no per-year source is held flat at its yearly
+    average in that sliver too: the chart then drew a year the record does not hold (Björkhöjden: "2025", minus
+    SEK 94 thousand from the overlap adjustment). The run's statement names the record's years; a year after its
+    last one is not served. A record that really ends inside a year keeps that year, flagged partial as before.
+    With no end year, or if nothing would be left, the rows come back unchanged."""
+    if end_year is None:
+        return rows
+    kept = [r for r in rows if int(r["year"]) <= end_year]
+    return kept or rows
+
+
 def split_csv(value: Optional[str]) -> List[str]:
     """'OPS_08,OPS_09' -> ['OPS_08', 'OPS_09'] (the run row stores the flat-line list as a comma string)."""
     return [p.strip() for p in (value or "").split(",") if p.strip()]
@@ -573,7 +599,8 @@ class ScadaOpportunityService:
 
     async def by_year(self, farm: str, asset: str) -> Optional[Dict[str, Any]]:
         """The per-year view (EPR-131): run provenance + (year, trigger) rows + totals + trend.
-        None when the farm has no run or no by-year rows (a v1-only persist)."""
+        None when the farm has no run or no by-year rows (a v1-only persist). Years after the record's last year,
+        as the run's statement gives it, are not served (``rows_within_record``)."""
         run = (
             await self.db.execute(
                 text(
@@ -603,6 +630,18 @@ class ScadaOpportunityService:
         ]
         if not rows:
             return None
+        if await scada_records_present(self.db):
+            # the statement of the same run names the record's years; see rows_within_record
+            stated = (
+                await self.db.execute(
+                    text(
+                        "SELECT statement_json FROM scada.opportunity_statement "
+                        "WHERE farm = :farm AND asset_code = :asset AND run_id = :run_id"
+                    ),
+                    {"farm": farm, "asset": asset, "run_id": run.run_id},
+                )
+            ).scalar()
+            rows = rows_within_record(rows, record_end_year(stated))
         stats = await self._energy_stats(farm, asset, run.run_id)
         if stats:
             years = await self.db.execute(
