@@ -19,6 +19,9 @@ Safety:
     written in the same transaction as the shift; a second run finds it and refuses.
   * One transaction. Either both tables are shifted and the marker exists, or nothing changed.
   * Per-unit row counts and energy sums are taken before and after and must be equal.
+  * `--apply --rehearse-unit ID --rehearse-identifier CODE` runs every statement, the check and the
+    marker insert for one unit and rolls back. Run it before the real run: the first real run
+    (staging, 23 December 2026) failed after five hours on a syntax error in the third statement.
 
 Both tables have a unique key that includes the hour. Moving every row by one hour in a single
 UPDATE can collide with the neighbouring row that has not moved yet, so each table is moved in
@@ -56,6 +59,44 @@ PER_ID_RAW = """
 """
 
 
+# The four statements, in order. ``{scope}`` is empty for the real run and one unit's predicate for a
+# rehearsal. Kept as short lines on purpose: a line wrap inside one of these once split a keyword.
+SHIFT_HOURLY_OUT = (
+    "update generation_data set hour = hour - interval '1000 years 1 hour' "
+    "where source = $1{scope}"
+)
+SHIFT_HOURLY_BACK = (
+    "update generation_data set hour = hour + interval '1000 years' " "where source = $1{scope}"
+)
+SHIFTED_STAMP = (
+    "to_char(((data->>'timestamp')::timestamptz - interval '1 hour') at time zone 'UTC', "
+    '\'YYYY-MM-DD"T"HH24:MI:SS"+00:00"\')'
+)
+SHIFT_RAW_OUT = (
+    "update generation_data_raw set "
+    "period_start = period_start - interval '1000 years 1 hour', "
+    "period_end = period_end - interval '1 hour', "
+    "data = case when data ? 'timestamp' "
+    "then jsonb_set(data, '{{timestamp}}', to_jsonb(" + SHIFTED_STAMP + ")) else data end "
+    "where source = $1{scope}"
+)
+SHIFT_RAW_BACK = (
+    "update generation_data_raw set period_start = period_start + interval '1000 years' "
+    "where source = $1{scope}"
+)
+MARKER_INSERT = (
+    "insert into import_job_executions "
+    "(job_name, source, job_type, import_start_date, import_end_date, status, started_at, "
+    "completed_at, duration_seconds, records_imported, records_updated, api_calls_made, "
+    "retry_count, max_retries, job_metadata, created_at, updated_at) "
+    "values ($1, $2, 'manual', $3, $4, 'success', $5, $6, $7, 0, $8, 0, 0, 0, $9, now(), now())"
+)
+
+
+class Rehearsal(Exception):
+    """Raised inside the transaction to roll a rehearsal back."""
+
+
 def connection_parts(url: str, allow_host: str | None) -> dict:
     u = urlsplit(re.sub(r"^postgresql\+asyncpg://", "postgresql://", url))
     host = u.hostname or ""
@@ -90,12 +131,23 @@ async def main() -> None:
     ap.add_argument("--apply", action="store_true", help="write the correction (default: dry run)")
     ap.add_argument("--allow-host", help="exact database host to allow besides staging")
     ap.add_argument("--report", help="write the before and after summaries to this JSON file")
+    ap.add_argument(
+        "--rehearse-unit",
+        help="with --apply: run every statement for this generation_unit_id only, check it, roll back",
+    )
+    ap.add_argument("--rehearse-identifier", help="that unit's NVE code in generation_data_raw")
     ns = ap.parse_args()
 
     url = os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("DATABASE_URL is not set")
-    con = await asyncpg.connect(ssl="require", timeout=60, **connection_parts(url, ns.allow_host))
+    con = await asyncpg.connect(
+        ssl="require",
+        timeout=60,
+        # the run is hours of silence on one connection: ask the server to probe it
+        server_settings={"tcp_keepalives_idle": "60", "tcp_keepalives_interval": "20"},
+        **connection_parts(url, ns.allow_host),
+    )
     try:
         await con.execute("set statement_timeout = 0")
         done = await con.fetchval(
@@ -106,6 +158,7 @@ async def main() -> None:
                 f"refusing: the marker row {MARKER_JOB} exists; this database is already corrected"
             )
 
+        print(f"{datetime.now(timezone.utc):%H:%M:%SZ} reading the summaries before", flush=True)
         hourly_before = await summary(con, PER_UNIT_HOURLY)
         raw_before = await summary(con, PER_ID_RAW)
         rows_hourly = sum(r["n"] for r in hourly_before)
@@ -116,74 +169,85 @@ async def main() -> None:
             print("dry run: nothing written. Each row would move back one hour.")
             return
 
+        rehearse = ns.rehearse_unit is not None
+        if rehearse:
+            if not ns.rehearse_identifier:
+                sys.exit("--rehearse-unit needs --rehearse-identifier (the unit's NVE code)")
+            unit, ident = int(ns.rehearse_unit), str(ns.rehearse_identifier)
+            hourly_before = [r for r in hourly_before if r["unit"] == unit]
+            raw_before = [r for r in raw_before if r["unit"] == ident]
+            if not hourly_before or not raw_before:
+                sys.exit("rehearsal: that unit or identifier holds no NVE rows")
+            hourly_scope = f" and generation_unit_id = {unit}"
+            raw_scope = " and identifier = $2"
+            raw_args = (SOURCE, ident)
+            rows_hourly = sum(r["n"] for r in hourly_before)
+            rows_raw = sum(r["n"] for r in raw_before)
+        else:
+            hourly_scope, raw_scope, raw_args = "", "", (SOURCE,)
+
         started = datetime.now(timezone.utc)
-        async with con.transaction():
-            await con.execute(
-                "update generation_data set hour = hour - interval '1000 years 1 hour' where source = $1",
-                SOURCE,
-            )
-            moved_hourly = await con.execute(
-                "update generation_data set hour = hour + interval '1000 years' where source = $1",
-                SOURCE,
-            )
-            await con.execute(
-                """update generation_data_raw
-                   set period_start = period_start - interval '1000 years 1 hour',
-                       period_end = period_end - interval '1 hour',
-                       data = case when data ? 'timestamp'
-                                   then jsonb_set(data, '{timestamp}', to_jsonb(to_char(
-                                        ((data-
-                                        >>'timestamp')::ti
-                                        mestamptz -
-                                        interval '1 hour')
-                                        at time zone
-                                        'UTC',
-                                        'YYYY-MM-DD"T"HH24:MI:SS"+00:00"')))
-                                   else data end
-                   where source = $1""",
-                SOURCE,
-            )
-            moved_raw = await con.execute(
-                "update generation_data_raw set period_start = period_start + interval '1000 years' where source = $1",
-                SOURCE,
-            )
-
-            hourly_after = await summary(con, PER_UNIT_HOURLY)
-            raw_after = await summary(con, PER_ID_RAW)
-            if hourly_after != expected_after(hourly_before) or raw_after != expected_after(
-                raw_before
-            ):
-                raise RuntimeError(
-                    "the summaries after the shift are not the summaries before, one hour earlier"
+        print(f"{started:%H:%M:%SZ} starting the four updates", flush=True)
+        try:
+            async with con.transaction():
+                await con.execute(SHIFT_HOURLY_OUT.format(scope=hourly_scope), SOURCE)
+                moved_hourly = await con.execute(
+                    SHIFT_HOURLY_BACK.format(scope=hourly_scope), SOURCE
                 )
+                await con.execute(SHIFT_RAW_OUT.format(scope=raw_scope), *raw_args)
+                moved_raw = await con.execute(SHIFT_RAW_BACK.format(scope=raw_scope), *raw_args)
 
-            finished = datetime.now(timezone.utc)
-            await con.execute(
-                """insert into import_job_executions
-                   (job_name, source, job_type, import_start_date,
-                   import_end_date, status, started_at, completed_at,
-                    duration_seconds, records_imported, records_updated,
-                    api_calls_made, retry_count, max_retries,
-                    job_metadata, created_at, updated_at)
-                   values ($1, $2, 'manual', $3, $4, 'success', $5, $6, $7, 0,
-                   $8, 0, 0, 0, $9, now(), now())""",
-                MARKER_JOB,
-                SOURCE,
-                min(r["first_hour"] for r in hourly_before).replace(tzinfo=None),
-                max(r["last_hour"] for r in hourly_before).replace(tzinfo=None),
-                started.replace(tzinfo=None),
-                finished.replace(tzinfo=None),
-                (finished - started).total_seconds(),
-                rows_hourly + rows_raw,
-                json.dumps(
-                    {
-                        "fix": MARKER_JOB,
-                        "shift_hours": -1,
-                        "generation_data_rows": rows_hourly,
-                        "generation_data_raw_rows": rows_raw,
-                    }
-                ),
+                hourly_after = await summary(con, PER_UNIT_HOURLY)
+                raw_after = await summary(con, PER_ID_RAW)
+                if rehearse:
+                    hourly_after = [r for r in hourly_after if r["unit"] == unit]
+                    raw_after = [r for r in raw_after if r["unit"] == ident]
+                if hourly_after != expected_after(hourly_before) or raw_after != expected_after(
+                    raw_before
+                ):
+                    raise RuntimeError(
+                        "the summaries after the shift are not the summaries before, one hour earlier"
+                    )
+
+                finished = datetime.now(timezone.utc)
+                await con.execute(
+                    MARKER_INSERT,
+                    MARKER_JOB,
+                    SOURCE,
+                    min(r["first_hour"] for r in hourly_before).replace(tzinfo=None),
+                    max(r["last_hour"] for r in hourly_before).replace(tzinfo=None),
+                    started.replace(tzinfo=None),
+                    finished.replace(tzinfo=None),
+                    (finished - started).total_seconds(),
+                    rows_hourly + rows_raw,
+                    json.dumps(
+                        {
+                            "fix": MARKER_JOB,
+                            "shift_hours": -1,
+                            "generation_data_rows": rows_hourly,
+                            "generation_data_raw_rows": rows_raw,
+                        }
+                    ),
+                )
+                if rehearse:
+                    sample = await con.fetchrow(
+                        "select period_start, data->>'timestamp' as stamp from generation_data_raw "
+                        "where source = $1 and identifier = $2 order by period_start limit 1",
+                        SOURCE,
+                        ident,
+                    )
+                    print(
+                        f"rehearsal on unit {unit} / identifier {ident}: {moved_hourly}, {moved_raw}; "
+                        f"first raw row now {sample['period_start']} with data.timestamp {sample['stamp']}; "
+                        f"marker insert accepted"
+                    )
+                    raise Rehearsal()
+        except Rehearsal:
+            left = await con.fetchval(
+                "select count(*) from import_job_executions where job_name = $1", MARKER_JOB
             )
+            print(f"rehearsal rolled back: nothing written (marker rows: {left})")
+            return
         print(
             f"applied: {moved_hourly} (generation_data), {moved_raw} (generation_data_raw); marker row written"
         )
