@@ -28,6 +28,7 @@ import time
 sys.path.append(str(Path(__file__).parent.parent.parent.parent.parent))
 
 from app.core.database import get_session_factory
+from app.utils.nve_time import nve_file_stamp_to_utc
 from app.models.generation_data import GenerationDataRaw
 from sqlalchemy import text
 
@@ -124,8 +125,8 @@ async def import_missing_records():
             ts = timestamps.iloc[idx]
             value = col_data.iloc[idx]
 
-            if ts.tzinfo is None:
-                ts = ts.tz_localize('UTC')
+            # NVE's files are on UTC+1 all year, not UTC (app/utils/nve_time.py).
+            ts = nve_file_stamp_to_utc(ts)
 
             records.append({
                 'period_start': ts,

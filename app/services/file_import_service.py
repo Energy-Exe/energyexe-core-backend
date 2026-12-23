@@ -11,6 +11,7 @@ import structlog
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.utils.nve_time import nve_file_stamp_to_utc
 from app.models.generation_data import GenerationDataRaw
 from app.models.generation_unit import GenerationUnit
 from app.schemas.raw_data_fetch import (
@@ -310,7 +311,7 @@ class FileImportService:
 
         # Create column-to-code mapping from first row
         first_row = df.iloc[0] if len(df) > 0 else None
-        if not first_row:
+        if first_row is None:
             return records
 
         column_to_code = {}
@@ -335,19 +336,9 @@ class FileImportService:
                 continue
 
             try:
-                # Parse timestamp
-                if isinstance(timestamp_value, str):
-                    timestamp = pd.to_datetime(timestamp_value)
-                else:
-                    timestamp = pd.to_datetime(timestamp_value)
-
-                # NVE data is in UTC (verified by DST transition analysis:
-                # all days have exactly 24 hours, spring-forward days contain 02:00
-                # which doesn't exist in Europe/Oslo, fall-back days have only one 02:00)
-                if timestamp.tzinfo is None:
-                    timestamp = timestamp.tz_localize("UTC")
-                elif str(timestamp.tzinfo) != "UTC":
-                    timestamp = timestamp.tz_convert("UTC")
+                # NVE's files are on Norwegian winter time all year (UTC+1, no
+                # summer time), not UTC: see app/utils/nve_time.py.
+                timestamp = nve_file_stamp_to_utc(timestamp_value)
 
                 # Filter by date range
                 if timestamp < start_date or timestamp > end_date:

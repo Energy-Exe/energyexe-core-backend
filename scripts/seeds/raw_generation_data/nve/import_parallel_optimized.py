@@ -18,6 +18,7 @@ import numpy as np
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
 from app.core.database import get_session_factory
+from app.utils.nve_time import nve_file_stamp_to_utc
 from app.models.generation_unit import GenerationUnit
 from app.models.generation_data import GenerationDataRaw
 from app.models.windfarm import Windfarm
@@ -164,22 +165,9 @@ def process_nve_chunk(args: Tuple[pd.DataFrame, Dict, int, int, Dict, Dict]) -> 
             continue
 
         try:
-            # Parse timestamp
-            if isinstance(timestamp_value, str):
-                timestamp = pd.to_datetime(timestamp_value)
-            else:
-                timestamp = pd.to_datetime(timestamp_value)
-
-            # NVE data is in UTC (verified by DST transition analysis:
-            # - All days have exactly 24 hours including DST transitions
-            # - Spring forward days contain 02:00 which doesn't exist in local time
-            # - Fall back days have only one 02:00 instead of two)
-            if timestamp.tzinfo is None:
-                # If naive, treat as UTC directly
-                timestamp = timestamp.tz_localize('UTC')
-            elif str(timestamp.tzinfo) != 'UTC':
-                # If already timezone-aware but not UTC, convert to UTC
-                timestamp = timestamp.tz_convert('UTC')
+            # NVE's files are on Norwegian winter time all year (UTC+1, no summer
+            # time), not UTC: see app/utils/nve_time.py.
+            timestamp = nve_file_stamp_to_utc(timestamp_value)
 
             # Process each wind farm column
             for col, code in column_to_code.items():
@@ -414,9 +402,7 @@ async def import_nve_data(workers: int = 4, clean_first: bool = True, sample_siz
             try:
                 ts_val = df.iloc[idx, 0]
                 if pd.notna(ts_val):
-                    ts = pd.to_datetime(ts_val)
-                    if ts.tzinfo is None:
-                        ts = ts.tz_localize('UTC')
+                    ts = nve_file_stamp_to_utc(ts_val)
                     if ts > resume_from_date:
                         start_row = idx
                         break

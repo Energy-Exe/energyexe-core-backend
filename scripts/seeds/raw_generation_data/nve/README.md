@@ -21,13 +21,19 @@
 - **Format**: Norwegian wind farm hourly data (pivoted)
 - **Period**: 2002-2024
 - **Coverage**: 71 windfarms, 366 generation unit phases
-- **Timezone**: **UTC** (verified by DST transition analysis)
+- **Timezone**: **UTC+1 all year** (Norwegian winter time, no summer time). Not UTC, and not Europe/Oslo.
 
 ### Timezone Verification
-The source data is in UTC, confirmed by:
+The file's clock does not follow summer time:
 - All days have exactly 24 hours, including DST transition days
 - Spring forward days (e.g., March 31, 2024) contain 02:00 timestamps, which don't exist in Europe/Oslo local time
 - Fall back days (e.g., October 27, 2024) have only one 02:00 entry instead of two
+
+That rules out local time, and until December 2026 it was read as proof of UTC. A fixed UTC+1 clock looks the
+same in the file. A second clock settles it: Lutelandet's own readings (with explicit offsets) and Raggovidda's
+park meters match NVE only when NVE is moved back exactly one hour, summer and winter alike. The import converts
+with `app/utils/nve_time.py`; rows imported before that fix were corrected once with
+`scripts/fixes/shift_nve_one_hour.py`.
 
 ## Data Structure - Pivoted Format
 ```
