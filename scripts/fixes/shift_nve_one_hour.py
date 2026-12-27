@@ -10,22 +10,32 @@ that were imported before the fix:
     generation_data_raw  source = 'NVE':  period_start, period_end  - 1 hour
                                           (and data.timestamp when present)
 
-Safety:
+How it runs:
   * Dry run by default. `--apply` writes.
   * Refuses any database host that is not the staging instance, unless that exact host is
-    passed with `--allow-host`. Production is reached through the tunnel on purpose, never by
-    default.
-  * Runs once. A marker row in `import_job_executions` (job_name `nve-hour-shift-v1`) is
-    written in the same transaction as the shift; a second run finds it and refuses.
-  * One transaction. Either both tables are shifted and the marker exists, or nothing changed.
-  * Per-unit row counts and energy sums are taken before and after and must be equal.
-  * `--apply --rehearse-unit ID --rehearse-identifier CODE` runs every statement, the check and the
-    marker insert for one unit and rolls back. Run it before the real run: the first real run
-    (staging, 23 December 2026) failed after five hours on a syntax error in the third statement.
+    passed with `--allow-host`. Production is reached on purpose, never by default.
+  * In parts, and it can be stopped and started again. Each generation unit (hourly table) and
+    each NVE identifier (raw table) is one short transaction: its rows move, its row count,
+    energy sum and first and last hour are checked against what they were, and the marker row
+    records the part as done, all together or not at all. A dropped connection or a sleeping
+    laptop loses at most the part in flight; the next start continues after the last done part.
+  * One marker row in `import_job_executions` (job_name `nve-hour-shift-v1`): status `running`
+    with the list of done parts and the summaries taken before anything moved, then `success`.
+    A run that finds it `success` refuses. A part can never be moved twice.
+  * While it runs, parts already done are on the right hour and the rest are not. Do not read
+    NVE figures from the database until the marker says `success`.
+  * At the end the whole of both tables is summarised again and compared with the summaries
+    taken before the first part.
+  * `--apply --rehearse-unit ID --rehearse-identifier CODE` runs one part of each table and the
+    marker update, then rolls back. Run it before the real run.
 
-Both tables have a unique key that includes the hour. Moving every row by one hour in a single
-UPDATE can collide with the neighbouring row that has not moved yet, so each table is moved in
-two steps: far out of range (minus 1000 years and one hour), then back by 1000 years.
+History: the first run (staging, 23 December 2026) was one transaction over both tables and failed
+after five hours on a syntax error; the second died with the laptop asleep. Both rolled back
+whole. Hence the fixed statements, the rehearsal, and the parts.
+
+Both tables have a unique key that includes the hour. Moving a unit's rows by one hour in a single
+UPDATE can collide with the neighbouring row that has not moved yet, so each part is moved in two
+steps: far out of range (minus 1000 years and one hour), then back by 1000 years.
 
     DATABASE_URL=... python scripts/fixes/shift_nve_one_hour.py                 # dry run
     DATABASE_URL=... python scripts/fixes/shift_nve_one_hour.py --apply --report out.json
@@ -38,7 +48,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote, urlsplit
 
 import asyncpg
@@ -84,13 +94,52 @@ SHIFT_RAW_BACK = (
     "update generation_data_raw set period_start = period_start + interval '1000 years' "
     "where source = $1{scope}"
 )
-MARKER_INSERT = (
+# One pass: every row of the part moves straight to its place. It works when the rows are visited
+# from the earliest hour on, because each row then lands on the hour the row before it has just
+# left. The unit index gives that order. If the order is ever not that, the unique key refuses the
+# statement, nothing of the part has changed, and the part is moved in two steps instead.
+ONE_PASS_HOURLY = (
+    "update generation_data set hour = hour - interval '1 hour' where source = $1{scope}"
+)
+ONE_PASS_RAW = (
+    "update generation_data_raw set "
+    "period_start = period_start - interval '1 hour', "
+    "period_end = period_end - interval '1 hour', "
+    "data = case when data ? 'timestamp' "
+    "then jsonb_set(data, '{{timestamp}}', to_jsonb(" + SHIFTED_STAMP + ")) else data end "
+    "where source = $1{scope}"
+)
+MARKER_CREATE = (
     "insert into import_job_executions "
     "(job_name, source, job_type, import_start_date, import_end_date, status, started_at, "
-    "completed_at, duration_seconds, records_imported, records_updated, api_calls_made, "
-    "retry_count, max_retries, job_metadata, created_at, updated_at) "
-    "values ($1, $2, 'manual', $3, $4, 'success', $5, $6, $7, 0, $8, 0, 0, 0, $9, now(), now())"
+    "records_imported, records_updated, api_calls_made, retry_count, max_retries, job_metadata, "
+    "created_at, updated_at) "
+    "values ($1, $2, 'manual', $3, $4, 'running', $5, 0, 0, 0, 0, 0, $6, now(), now()) returning id"
 )
+MARKER_PROGRESS = (
+    "update import_job_executions set job_metadata = $2, records_updated = $3, updated_at = now() "
+    "where id = $1"
+)
+MARKER_DONE = (
+    "update import_job_executions set status = 'success', completed_at = $2, duration_seconds = $3, "
+    "job_metadata = $4, updated_at = now() where id = $1"
+)
+ONE_HOURLY = (
+    "select count(*) as n, coalesce(sum(generation_mwh), 0)::text as mwh, "
+    "min(hour) as first_hour, max(hour) as last_hour "
+    "from generation_data where source = $1{scope}"
+)
+ONE_RAW = (
+    "select count(*) as n, coalesce(sum(value_extracted), 0)::text as mwh, "
+    "min(period_start) as first_hour, max(period_start) as last_hour "
+    "from generation_data_raw where source = $1{scope}"
+)
+# An equality the unit index can serve. Rows with no unit are their own part ("is null" needs no value).
+HOURLY_SCOPE = " and generation_unit_id = $2"
+HOURLY_SCOPE_NO_UNIT = " and generation_unit_id is null"
+RAW_SCOPE = " and identifier = $2"
+PART_TIMEOUT_S = 3600  # the largest part took about a quarter of an hour on staging
+ONE_HOUR = timedelta(hours=1)
 
 
 class Rehearsal(Exception):
@@ -115,15 +164,93 @@ def connection_parts(url: str, allow_host: str | None) -> dict:
 
 def expected_after(before: list[dict]) -> list[dict]:
     """What the per-unit summary must be after the shift: same rows and energy, both ends one hour earlier."""
-    hour = __import__("datetime").timedelta(hours=1)
     return [
-        {**r, "first_hour": r["first_hour"] - hour, "last_hour": r["last_hour"] - hour}
+        {**r, "first_hour": r["first_hour"] - ONE_HOUR, "last_hour": r["last_hour"] - ONE_HOUR}
         for r in before
     ]
 
 
+def plain(rows: list[dict]) -> list[dict]:
+    return [
+        {**r, "first_hour": r["first_hour"].isoformat(), "last_hour": r["last_hour"].isoformat()}
+        for r in rows
+    ]
+
+
+def unplain(rows: list[dict]) -> list[dict]:
+    return [
+        {
+            **r,
+            "first_hour": datetime.fromisoformat(r["first_hour"]),
+            "last_hour": datetime.fromisoformat(r["last_hour"]),
+        }
+        for r in rows
+    ]
+
+
+def stamp() -> str:
+    return f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%SZ}"
+
+
 async def summary(con, sql: str) -> list[dict]:
     return [dict(r) for r in await con.fetch(sql, SOURCE)]
+
+
+async def connect(url: str, allow_host: str | None):
+    con = await asyncpg.connect(
+        ssl="require",
+        timeout=60,
+        # long quiet statements on one connection: ask the server to probe it
+        server_settings={"tcp_keepalives_idle": "60", "tcp_keepalives_interval": "20"},
+        **connection_parts(url, allow_host),
+    )
+    await con.execute("set statement_timeout = 0")
+    return con
+
+
+async def move_part(
+    con, table: str, key, marker_id: int | None, state: dict | None
+) -> tuple[int, str]:
+    """Move one unit of one table and record it, in one transaction. Returns the rows moved and how."""
+    if table == "hourly":
+        one, single, out, back = ONE_HOURLY, ONE_PASS_HOURLY, SHIFT_HOURLY_OUT, SHIFT_HOURLY_BACK
+        scope = HOURLY_SCOPE_NO_UNIT if key is None else HOURLY_SCOPE
+    else:
+        one, single, out, back, scope = (
+            ONE_RAW,
+            ONE_PASS_RAW,
+            SHIFT_RAW_OUT,
+            SHIFT_RAW_BACK,
+            RAW_SCOPE,
+        )
+    args = (SOURCE,) if key is None else (SOURCE, key)
+    async with con.transaction():
+        before = dict(await con.fetchrow(one.format(scope=scope), *args))
+        how = "one pass"
+        try:
+            async with con.transaction():  # a savepoint: a refused pass leaves the part as it was
+                await con.execute("set local enable_bitmapscan = off")
+                await con.execute("set local enable_seqscan = off")
+                await con.execute(single.format(scope=scope), *args)
+        except asyncpg.UniqueViolationError:
+            how = "two steps"
+            await con.execute(out.format(scope=scope), *args)
+            await con.execute(back.format(scope=scope), *args)
+        after = dict(await con.fetchrow(one.format(scope=scope), *args))
+        if before["n"] and after != expected_after([before])[0]:
+            raise RuntimeError(f"{table} {key}: after the shift is not before, one hour earlier")
+        if await con.fetchval(
+            "select count(*) from generation_data where source = $1 and hour < '1500-01-01'"
+            if table == "hourly"
+            else "select count(*) from generation_data_raw where source = $1 and period_start < '1500-01-01'",
+            SOURCE,
+        ):
+            raise RuntimeError(f"{table} {key}: rows were left out of range")
+        if state is not None:
+            state["done"][table].append(key)
+            state["rows_moved"] += before["n"]
+            await con.execute(MARKER_PROGRESS, marker_id, json.dumps(state), state["rows_moved"])
+    return before["n"], how
 
 
 async def main() -> None:
@@ -133,7 +260,7 @@ async def main() -> None:
     ap.add_argument("--report", help="write the before and after summaries to this JSON file")
     ap.add_argument(
         "--rehearse-unit",
-        help="with --apply: run every statement for this generation_unit_id only, check it, roll back",
+        help="with --apply: move this generation_unit_id and --rehearse-identifier, check, roll back",
     )
     ap.add_argument("--rehearse-identifier", help="that unit's NVE code in generation_data_raw")
     ns = ap.parse_args()
@@ -141,26 +268,71 @@ async def main() -> None:
     url = os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("DATABASE_URL is not set")
-    con = await asyncpg.connect(
-        ssl="require",
-        timeout=60,
-        # the run is hours of silence on one connection: ask the server to probe it
-        server_settings={"tcp_keepalives_idle": "60", "tcp_keepalives_interval": "20"},
-        **connection_parts(url, ns.allow_host),
-    )
+    con = await connect(url, ns.allow_host)
     try:
-        await con.execute("set statement_timeout = 0")
-        done = await con.fetchval(
-            "select count(*) from import_job_executions where job_name = $1", MARKER_JOB
+        marker = await con.fetchrow(
+            "select id, status, job_metadata, started_at from import_job_executions "
+            "where job_name = $1 order by id limit 1",
+            MARKER_JOB,
         )
-        if done:
+        if marker and marker["status"] == "success":
             sys.exit(
-                f"refusing: the marker row {MARKER_JOB} exists; this database is already corrected"
+                f"refusing: the marker row {MARKER_JOB} says success; this database is already corrected"
             )
 
-        print(f"{datetime.now(timezone.utc):%H:%M:%SZ} reading the summaries before", flush=True)
-        hourly_before = await summary(con, PER_UNIT_HOURLY)
-        raw_before = await summary(con, PER_ID_RAW)
+        if ns.rehearse_unit is not None:
+            if not (ns.apply and ns.rehearse_identifier):
+                sys.exit("a rehearsal needs --apply and --rehearse-identifier")
+            if marker:
+                sys.exit("refusing to rehearse: a correction is already under way on this database")
+            try:
+                async with con.transaction():
+                    probe = {"done": {"hourly": [], "raw": []}, "rows_moved": 0}
+                    mid = await con.fetchval(
+                        MARKER_CREATE,
+                        MARKER_JOB,
+                        SOURCE,
+                        datetime.utcnow(),
+                        datetime.utcnow(),
+                        datetime.utcnow(),
+                        json.dumps(probe),
+                    )
+                    n1, how1 = await move_part(con, "hourly", int(ns.rehearse_unit), mid, probe)
+                    n2, how2 = await move_part(con, "raw", str(ns.rehearse_identifier), mid, probe)
+                    sample = await con.fetchrow(
+                        "select period_start, data->>'timestamp' as stamp from generation_data_raw "
+                        "where source = $1 and identifier = $2 order by period_start limit 1",
+                        SOURCE,
+                        str(ns.rehearse_identifier),
+                    )
+                    print(
+                        f"rehearsal: {n1:,} hourly rows ({how1}) and {n2:,} raw rows ({how2}) moved and "
+                        f"checked; first raw row now {sample['period_start']} with data.timestamp {sample['stamp']}; "
+                        f"marker recorded {probe['done']}"
+                    )
+                    raise Rehearsal()
+            except Rehearsal:
+                left = await con.fetchval(
+                    "select count(*) from import_job_executions where job_name = $1", MARKER_JOB
+                )
+                print(f"rehearsal rolled back: nothing written (marker rows: {left})")
+            return
+
+        if marker:
+            state = json.loads(marker["job_metadata"])
+            marker_id, started = marker["id"], marker["started_at"]
+            hourly_before, raw_before = unplain(state["before"]["hourly"]), unplain(
+                state["before"]["raw"]
+            )
+            print(
+                f"{stamp()} continuing: {len(state['done']['hourly'])} of {len(hourly_before)} units and "
+                f"{len(state['done']['raw'])} of {len(raw_before)} identifiers are done",
+                flush=True,
+            )
+        else:
+            print(f"{stamp()} reading the summaries before", flush=True)
+            hourly_before = await summary(con, PER_UNIT_HOURLY)
+            raw_before = await summary(con, PER_ID_RAW)
         rows_hourly = sum(r["n"] for r in hourly_before)
         rows_raw = sum(r["n"] for r in raw_before)
         print(f"generation_data:     {rows_hourly:,} NVE rows in {len(hourly_before)} units")
@@ -169,100 +341,99 @@ async def main() -> None:
             print("dry run: nothing written. Each row would move back one hour.")
             return
 
-        rehearse = ns.rehearse_unit is not None
-        if rehearse:
-            if not ns.rehearse_identifier:
-                sys.exit("--rehearse-unit needs --rehearse-identifier (the unit's NVE code)")
-            unit, ident = int(ns.rehearse_unit), str(ns.rehearse_identifier)
-            hourly_before = [r for r in hourly_before if r["unit"] == unit]
-            raw_before = [r for r in raw_before if r["unit"] == ident]
-            if not hourly_before or not raw_before:
-                sys.exit("rehearsal: that unit or identifier holds no NVE rows")
-            hourly_scope = f" and generation_unit_id = {unit}"
-            raw_scope = " and identifier = $2"
-            raw_args = (SOURCE, ident)
-            rows_hourly = sum(r["n"] for r in hourly_before)
-            rows_raw = sum(r["n"] for r in raw_before)
-        else:
-            hourly_scope, raw_scope, raw_args = "", "", (SOURCE,)
-
-        started = datetime.now(timezone.utc)
-        print(f"{started:%H:%M:%SZ} starting the four updates", flush=True)
-        try:
-            async with con.transaction():
-                await con.execute(SHIFT_HOURLY_OUT.format(scope=hourly_scope), SOURCE)
-                moved_hourly = await con.execute(
-                    SHIFT_HOURLY_BACK.format(scope=hourly_scope), SOURCE
-                )
-                await con.execute(SHIFT_RAW_OUT.format(scope=raw_scope), *raw_args)
-                moved_raw = await con.execute(SHIFT_RAW_BACK.format(scope=raw_scope), *raw_args)
-
-                hourly_after = await summary(con, PER_UNIT_HOURLY)
-                raw_after = await summary(con, PER_ID_RAW)
-                if rehearse:
-                    hourly_after = [r for r in hourly_after if r["unit"] == unit]
-                    raw_after = [r for r in raw_after if r["unit"] == ident]
-                if hourly_after != expected_after(hourly_before) or raw_after != expected_after(
-                    raw_before
-                ):
-                    raise RuntimeError(
-                        "the summaries after the shift are not the summaries before, one hour earlier"
-                    )
-
-                finished = datetime.now(timezone.utc)
-                await con.execute(
-                    MARKER_INSERT,
-                    MARKER_JOB,
-                    SOURCE,
-                    min(r["first_hour"] for r in hourly_before).replace(tzinfo=None),
-                    max(r["last_hour"] for r in hourly_before).replace(tzinfo=None),
-                    started.replace(tzinfo=None),
-                    finished.replace(tzinfo=None),
-                    (finished - started).total_seconds(),
-                    rows_hourly + rows_raw,
-                    json.dumps(
-                        {
-                            "fix": MARKER_JOB,
-                            "shift_hours": -1,
-                            "generation_data_rows": rows_hourly,
-                            "generation_data_raw_rows": rows_raw,
-                        }
-                    ),
-                )
-                if rehearse:
-                    sample = await con.fetchrow(
-                        "select period_start, data->>'timestamp' as stamp from generation_data_raw "
-                        "where source = $1 and identifier = $2 order by period_start limit 1",
-                        SOURCE,
-                        ident,
-                    )
-                    print(
-                        f"rehearsal on unit {unit} / identifier {ident}: {moved_hourly}, {moved_raw}; "
-                        f"first raw row now {sample['period_start']} with data.timestamp {sample['stamp']}; "
-                        f"marker insert accepted"
-                    )
-                    raise Rehearsal()
-        except Rehearsal:
-            left = await con.fetchval(
-                "select count(*) from import_job_executions where job_name = $1", MARKER_JOB
+        if not marker:
+            started = datetime.utcnow()
+            state = {
+                "fix": MARKER_JOB,
+                "shift_hours": -1,
+                "generation_data_rows": rows_hourly,
+                "generation_data_raw_rows": rows_raw,
+                "done": {"hourly": [], "raw": []},
+                "rows_moved": 0,
+                "before": {"hourly": plain(hourly_before), "raw": plain(raw_before)},
+            }
+            marker_id = await con.fetchval(
+                MARKER_CREATE,
+                MARKER_JOB,
+                SOURCE,
+                min(r["first_hour"] for r in hourly_before).replace(tzinfo=None),
+                max(r["last_hour"] for r in hourly_before).replace(tzinfo=None),
+                started,
+                json.dumps(state),
             )
-            print(f"rehearsal rolled back: nothing written (marker rows: {left})")
-            return
+            print(f"{stamp()} marker row {marker_id} written (running)", flush=True)
+
+        todo = [
+            ("hourly", r["unit"], r["n"])
+            for r in hourly_before
+            if r["unit"] not in state["done"]["hourly"]
+        ]
+        raw_todo = [
+            ("raw", r["unit"], r["n"]) for r in raw_before if r["unit"] not in state["done"]["raw"]
+        ]
+        # one raw part goes second, so that every kind of statement has run within the first minutes
+        todo = todo[:1] + raw_todo[:1] + todo[1:] + raw_todo[1:]
+        for i, (table, key, n) in enumerate(todo, 1):
+            for attempt in range(1, 6):
+                snapshot = json.loads(json.dumps(state))
+                try:
+                    _, how = await asyncio.wait_for(
+                        move_part(con, table, key, marker_id, state), timeout=PART_TIMEOUT_S
+                    )
+                    break
+                except (
+                    OSError,
+                    asyncio.TimeoutError,
+                    asyncpg.PostgresConnectionError,
+                    asyncpg.InterfaceError,
+                ) as exc:
+                    # the part in flight rolled back with its marker update; start it again on a new connection
+                    print(
+                        f"{stamp()} {table} {key}: connection lost ({type(exc).__name__}), attempt {attempt}",
+                        flush=True,
+                    )
+                    con.terminate()
+                    await asyncio.sleep(20)
+                    con = await connect(url, ns.allow_host)
+                    kept = await con.fetchval(
+                        "select job_metadata from import_job_executions where id = $1", marker_id
+                    )
+                    state = json.loads(kept)
+                    if key in state["done"][table]:  # the commit had reached the server
+                        how = "committed before the connection dropped"
+                        break
+                    if state != snapshot:
+                        raise RuntimeError(
+                            "the marker row changed under this run; another run is active"
+                        )
+            else:
+                sys.exit(f"stopped: {table} {key} failed five times; start again to continue")
+            print(f"{stamp()} {i}/{len(todo)} {table} {key}: {n:,} rows, {how}", flush=True)
+
+        print(f"{stamp()} every part done; reading the summaries after", flush=True)
+        hourly_after = await summary(con, PER_UNIT_HOURLY)
+        raw_after = await summary(con, PER_ID_RAW)
+        if hourly_after != expected_after(hourly_before) or raw_after != expected_after(raw_before):
+            sys.exit(
+                "NOT finished: the summaries after are not the summaries before, one hour earlier; "
+                "the marker stays 'running'"
+            )
+        finished = datetime.utcnow()
+        final = {k: v for k, v in state.items() if k != "before"}
+        final[
+            "verified"
+        ] = "both tables: per-unit rows, energy and first and last hour, before against after"
+        await con.execute(
+            MARKER_DONE,
+            marker_id,
+            finished,
+            (finished - started).total_seconds(),
+            json.dumps(final),
+        )
         print(
-            f"applied: {moved_hourly} (generation_data), {moved_raw} (generation_data_raw); marker row written"
+            f"{stamp()} applied: {rows_hourly:,} hourly rows and {rows_raw:,} raw rows; marker row says success"
         )
         if ns.report:
-
-            def plain(rows):
-                return [
-                    {
-                        **r,
-                        "first_hour": r["first_hour"].isoformat(),
-                        "last_hour": r["last_hour"].isoformat(),
-                    }
-                    for r in rows
-                ]
-
             with open(ns.report, "w") as fh:
                 json.dump(
                     {
@@ -281,7 +452,10 @@ async def main() -> None:
                 )
             print(f"report: {ns.report}")
     finally:
-        await con.close()
+        try:
+            await con.close(timeout=10)
+        except Exception:  # noqa: BLE001  (a dead connection has nothing left to close)
+            con.terminate()
 
 
 if __name__ == "__main__":
