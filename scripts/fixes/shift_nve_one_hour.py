@@ -26,6 +26,10 @@ How it runs:
     NVE figures from the database until the marker says `success`.
   * At the end the whole of both tables is summarised again and compared with the summaries
     taken before the first part.
+  * `--reverse --apply` undoes it: every part the marker lists as done moves one hour later again and
+    leaves the list, in the same small transactions. It can be stopped and continued, in either
+    direction. A part whose rows are not exactly what the correction left (rows imported since) is
+    refused. When no part is left the marker row is renamed `nve-hour-shift-v1-reversed`.
   * `--apply --rehearse-unit ID --rehearse-identifier CODE` runs one part of each table and the
     marker update, then rolls back. Run it before the real run.
 
@@ -138,6 +142,17 @@ ONE_RAW = (
 HOURLY_SCOPE = " and generation_unit_id = $2"
 HOURLY_SCOPE_NO_UNIT = " and generation_unit_id is null"
 RAW_SCOPE = " and identifier = $2"
+# The way back. No single pass: rows would have to be visited from the latest hour on.
+REVERSE_HOURLY_OUT = SHIFT_HOURLY_OUT.replace("1000 years 1 hour", "1000 years -1 hour")
+REVERSE_RAW_OUT = (
+    SHIFT_RAW_OUT.replace("1000 years 1 hour", "1000 years -1 hour")
+    .replace("period_end - interval '1 hour'", "period_end + interval '1 hour'")
+    .replace("::timestamptz - interval '1 hour'", "::timestamptz + interval '1 hour'")
+)
+MARKER_REVERSED = (
+    "update import_job_executions set job_name = $2, status = 'success', completed_at = $3, "
+    "job_metadata = $4, updated_at = now() where id = $1"
+)
 PART_TIMEOUT_S = 3600  # the largest part took about a quarter of an hour on staging
 ONE_HOUR = timedelta(hours=1)
 
@@ -200,8 +215,13 @@ async def connect(url: str, allow_host: str | None):
     con = await asyncpg.connect(
         ssl="require",
         timeout=60,
-        # long quiet statements on one connection: ask the server to probe it
-        server_settings={"tcp_keepalives_idle": "60", "tcp_keepalives_interval": "20"},
+        # Long quiet statements on one connection: ask the server to probe it. UTC is needed for the
+        # two-step move: in a zone with summer time, 1000 years back would merge the repeated autumn hour.
+        server_settings={
+            "tcp_keepalives_idle": "60",
+            "tcp_keepalives_interval": "20",
+            "timezone": "UTC",
+        },
         **connection_parts(url, allow_host),
     )
     await con.execute("set statement_timeout = 0")
@@ -253,9 +273,65 @@ async def move_part(
     return before["n"], how
 
 
+async def move_part_back(con, table: str, key, marker_id: int, state: dict) -> int:
+    """Undo one done part and take it off the marker's list, in one transaction."""
+    hourly = table == "hourly"
+    one = ONE_HOURLY if hourly else ONE_RAW
+    out, back = (
+        (REVERSE_HOURLY_OUT, SHIFT_HOURLY_BACK) if hourly else (REVERSE_RAW_OUT, SHIFT_RAW_BACK)
+    )
+    scope = RAW_SCOPE if not hourly else HOURLY_SCOPE_NO_UNIT if key is None else HOURLY_SCOPE
+    args = (SOURCE,) if key is None else (SOURCE, key)
+    original = next(r for r in unplain(state["before"][table]) if r["unit"] == key)
+    want = {k: v for k, v in original.items() if k != "unit"}
+    async with con.transaction():
+        now = dict(await con.fetchrow(one.format(scope=scope), *args))
+        if now != expected_after([want])[0]:
+            raise RuntimeError(f"{table} {key}: rows changed since the correction; not reversed")
+        await con.execute(out.format(scope=scope), *args)
+        await con.execute(back.format(scope=scope), *args)
+        if dict(await con.fetchrow(one.format(scope=scope), *args)) != want:
+            raise RuntimeError(f"{table} {key}: after the reversal the part is not as it was")
+        state["done"][table].remove(key)
+        state["rows_moved"] -= now["n"]
+        await con.execute(MARKER_PROGRESS, marker_id, json.dumps(state), state["rows_moved"])
+    return now["n"]
+
+
+async def reverse(con, marker, apply: bool) -> None:
+    if not marker:
+        sys.exit("nothing to reverse: this database has no marker row")
+    state, marker_id = json.loads(marker["job_metadata"]), marker["id"]
+    todo = [(t, k) for t in ("hourly", "raw") for k in state["done"][t]]
+    print(f"{stamp()} {len(todo)} done parts, {state['rows_moved']:,} rows to move one hour later")
+    if not apply:
+        print("dry run: nothing written.")
+        return
+    # 'running' again: a reversal under way must not read as a finished correction
+    await con.execute(
+        "update import_job_executions set status = 'running', updated_at = now() where id = $1",
+        marker_id,
+    )
+    for i, (table, key) in enumerate(todo, 1):
+        n = await move_part_back(con, table, key, marker_id, state)
+        print(f"{stamp()} {i}/{len(todo)} {table} {key}: {n:,} rows back", flush=True)
+    if plain(await summary(con, PER_UNIT_HOURLY)) != state["before"]["hourly"] or (
+        plain(await summary(con, PER_ID_RAW)) != state["before"]["raw"]
+    ):
+        sys.exit("NOT finished: the tables are not as they were before; the marker stays 'running'")
+    state["verified"] = "reversed: both tables equal the summaries before the correction"
+    await con.execute(
+        MARKER_REVERSED, marker_id, f"{MARKER_JOB}-reversed", datetime.utcnow(), json.dumps(state)
+    )
+    print(f"{stamp()} reversed: both tables are as they were before the correction")
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--apply", action="store_true", help="write the correction (default: dry run)")
+    ap.add_argument(
+        "--reverse", action="store_true", help="undo the parts the marker lists as done"
+    )
     ap.add_argument("--allow-host", help="exact database host to allow besides staging")
     ap.add_argument("--report", help="write the before and after summaries to this JSON file")
     ap.add_argument(
@@ -275,6 +351,9 @@ async def main() -> None:
             "where job_name = $1 order by id limit 1",
             MARKER_JOB,
         )
+        if ns.reverse:
+            await reverse(con, marker, ns.apply)
+            return
         if marker and marker["status"] == "success":
             sys.exit(
                 f"refusing: the marker row {MARKER_JOB} says success; this database is already corrected"
@@ -419,7 +498,7 @@ async def main() -> None:
                 "the marker stays 'running'"
             )
         finished = datetime.utcnow()
-        final = {k: v for k, v in state.items() if k != "before"}
+        final = dict(state)  # keeps the summaries before: the reversal checks against them
         final[
             "verified"
         ] = "both tables: per-unit rows, energy and first and last hour, before against after"
