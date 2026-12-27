@@ -30,6 +30,8 @@ How it runs:
     leaves the list, in the same small transactions. It can be stopped and continued, in either
     direction. A part whose rows are not exactly what the correction left (rows imported since) is
     refused. When no part is left the marker row is renamed `nve-hour-shift-v1-reversed`.
+  * `--max-minutes N` stops between two parts after N minutes (exit status 3). A small instance has a
+    disk allowance that a long run uses up: staging slowed to a halt after 90 minutes and restarted.
   * `--apply --rehearse-unit ID --rehearse-identifier CODE` runs one part of each table and the
     marker update, then rolls back. Run it before the real run.
 
@@ -154,6 +156,7 @@ MARKER_REVERSED = (
     "job_metadata = $4, updated_at = now() where id = $1"
 )
 PART_TIMEOUT_S = 3600  # the largest part took about a quarter of an hour on staging
+PAUSED_EXIT = 3  # stopped between two parts by --max-minutes: start again to continue
 ONE_HOUR = timedelta(hours=1)
 
 
@@ -226,6 +229,22 @@ async def connect(url: str, allow_host: str | None):
     )
     await con.execute("set statement_timeout = 0")
     return con
+
+
+async def within(con, work, seconds: float):
+    """Await ``work``, at most ``seconds``. When time is up the connection is cut first.
+
+    ``asyncio.wait_for`` cancels and then waits for asyncpg to tidy up over the same connection. If
+    the server has restarted that never ends, and the run hung for hours (staging, 27 December 2026).
+    """
+    task = asyncio.ensure_future(work)
+    done, _ = await asyncio.wait({task}, timeout=seconds)
+    if not done:
+        con.terminate()
+        task.cancel()
+        await asyncio.wait({task}, timeout=30)
+        raise asyncio.TimeoutError
+    return task.result()
 
 
 async def move_part(
@@ -339,6 +358,11 @@ async def main() -> None:
         help="with --apply: move this generation_unit_id and --rehearse-identifier, check, roll back",
     )
     ap.add_argument("--rehearse-identifier", help="that unit's NVE code in generation_data_raw")
+    ap.add_argument(
+        "--max-minutes",
+        type=float,
+        help="start no new part after this long and exit with status 3, so the disk can recover",
+    )
     ns = ap.parse_args()
 
     url = os.environ.get("DATABASE_URL")
@@ -452,12 +476,17 @@ async def main() -> None:
         ]
         # one raw part goes second, so that every kind of statement has run within the first minutes
         todo = todo[:1] + raw_todo[:1] + todo[1:] + raw_todo[1:]
+        clock = asyncio.get_running_loop().time
+        began = clock()
         for i, (table, key, n) in enumerate(todo, 1):
+            if ns.max_minutes and clock() - began > ns.max_minutes * 60:
+                print(f"{stamp()} paused: {len(todo) - i + 1} parts left", flush=True)
+                sys.exit(PAUSED_EXIT)
             for attempt in range(1, 6):
                 snapshot = json.loads(json.dumps(state))
                 try:
-                    _, how = await asyncio.wait_for(
-                        move_part(con, table, key, marker_id, state), timeout=PART_TIMEOUT_S
+                    _, how = await within(
+                        con, move_part(con, table, key, marker_id, state), PART_TIMEOUT_S
                     )
                     break
                 except (
