@@ -62,6 +62,7 @@ from .scada_ppa import (
     SettlementMechanism,
     VolumeShape,
 )
+from .scada_signal_seen import ScadaSignalSeen
 from .state import State
 from .substation import Substation
 from .substation_owner import SubstationOwner
@@ -103,6 +104,7 @@ __all__ = [
     "Region",
     "ReportCommentary",
     "ScadaFindingAction",
+    "ScadaSignalSeen",
     "ScadaFindingStatus",
     "SCADA_FINDING_WRITABLE_STATUSES",
     "ScadaPpa",
