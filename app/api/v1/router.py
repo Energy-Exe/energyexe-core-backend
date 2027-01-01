@@ -60,7 +60,7 @@ from app.api.v1.endpoints import (
     windfarm_timeline,
     windfarms,
 )
-from app.core.scada_access import enforce_scada_farm_scope
+from app.core.scada_access import enforce_scada_farm_scope, enforce_scada_staff_only
 
 api_router = APIRouter()
 
@@ -202,9 +202,12 @@ api_router.include_router(
 # Every SCADA router below carries the per-user farm guard (a farm-limited demo / pilot login may
 # only name its own farms; see app/core/scada_access.py). It is a no-op for unrestricted users.
 _SCADA_FARM_GUARD = [Depends(enforce_scada_farm_scope)]
+# The chart data also refuses a staff-only farm to everyone but EnergyExe staff (EPR-240). The
+# register and the ledger below make that check themselves, with their own answer.
+_SCADA_CHART_GUARD = [*_SCADA_FARM_GUARD, Depends(enforce_scada_staff_only)]
 
 api_router.include_router(
-    scada.router, prefix="/scada", tags=["scada"], dependencies=_SCADA_FARM_GUARD
+    scada.router, prefix="/scada", tags=["scada"], dependencies=_SCADA_CHART_GUARD
 )
 
 # SCADA Builder (EPR-221) — prompt → chart spec, and one dataset's rows; read-only.
@@ -212,7 +215,7 @@ api_router.include_router(
     scada_builder.router,
     prefix="/scada/builder",
     tags=["scada-builder"],
-    dependencies=_SCADA_FARM_GUARD,
+    dependencies=_SCADA_CHART_GUARD,
 )
 
 # SCADA opportunities — Revenue-at-Risk register (503s until the findings tables are populated)

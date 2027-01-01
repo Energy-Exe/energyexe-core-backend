@@ -251,3 +251,181 @@ async def test_users_me_returns_the_grant_and_blocks_profile_edits(client, test_
     assert body["is_superuser"] is False and body["role"] == "client"
     put = client.put("/api/v1/users/me", json={"password": "Changed123!"})
     assert put.status_code == 403
+
+
+# ---- staff-only farms on the chart data (EPR-240) ------------------------------------------------
+
+STAFF_ONLY = frozenset({"lutelandet"})
+
+
+def test_the_chart_routers_refuse_staff_only_farms():
+    """Every chart route carries the staff-only guard. The register and the ledger make the
+    check themselves, so they are not in this list."""
+    guarded = {
+        r.path
+        for r in api_router.routes
+        if any(d.call is scada_access.enforce_scada_staff_only for d in r.dependant.dependencies)
+    }
+    own_check = ("/scada/opportunities", "/scada/ledger", "/scada/ppas")
+    charts = [
+        r.path
+        for r in api_router.routes
+        if getattr(r, "path", "").startswith("/scada") and not r.path.startswith(own_check)
+    ]
+    assert len(charts) > 30
+    for path in charts:
+        assert path in guarded, path
+
+
+@pytest.fixture
+def charts(monkeypatch):
+    """The chart router as mounted, for a login that is neither staff nor farm-limited."""
+    from fastapi import Depends
+
+    app = FastAPI()
+    guards = [Depends(enforce_scada_farm_scope), Depends(scada_access.enforce_scada_staff_only)]
+    app.include_router(scada_endpoints.router, prefix="/scada", dependencies=guards)
+
+    async def _db():
+        yield None
+
+    app.dependency_overrides[get_db] = _db
+    app.dependency_overrides[get_current_active_user] = lambda: _Client()
+    app.dependency_overrides[scada_farm_scope] = lambda: None
+    app.dependency_overrides[scada_access.scada_hidden_farms] = lambda: STAFF_ONLY
+
+    async def _present(_db):
+        return True
+
+    monkeypatch.setattr(scada_endpoints, "scada_schema_present", _present)
+
+    async def _slugs(self):
+        return ["hill_of_towie", "kelmarsh", "lutelandet"]
+
+    monkeypatch.setattr(scada_service.ScadaService, "farm_slugs", _slugs)
+    with TestClient(app) as c:
+        yield c
+
+
+def test_a_staff_only_farm_is_unknown_to_everyone_else(monkeypatch, charts):
+    async def _wind(self, farm):
+        return {"farm": farm}
+
+    monkeypatch.setattr(scada_service.ScadaService, "wind_index", _wind)
+    r = charts.get("/scada/wind-index", params={"farm": "lutelandet"})
+    assert r.status_code == 404 and r.json()["detail"] == "Unknown SCADA farm: lutelandet"
+    assert charts.get("/scada/degradation", params={"farm": "lutelandet"}).status_code == 404
+    # the other farms read as before
+    assert charts.get("/scada/wind-index", params={"farm": "kelmarsh"}).json() == {
+        "farm": "kelmarsh"
+    }
+    # staff: nothing is hidden
+    charts.app.dependency_overrides[scada_access.scada_hidden_farms] = lambda: frozenset()
+    assert charts.get("/scada/wind-index", params={"farm": "lutelandet"}).json() == {
+        "farm": "lutelandet"
+    }
+
+
+def test_all_farm_charts_leave_staff_only_farms_out(monkeypatch, charts):
+    async def _heartbeat(self, days):
+        return {"hill_of_towie": {"e": [1]}, "lutelandet": {"e": [2]}}
+
+    async def _portfolio(self):
+        return {"farms": [{"farm": "lutelandet"}, {"farm": "kelmarsh"}]}
+
+    async def _annual(self, start_year, end_year):
+        return {"rows": [{"farm": "hill_of_towie"}, {"farm": "lutelandet"}], "gbp": {"2023": 1}}
+
+    seen = {}
+
+    async def _mix(self, farms=None):
+        seen["farms"] = farms
+        return []
+
+    monkeypatch.setattr(scada_service.ScadaService, "heartbeat", _heartbeat)
+    monkeypatch.setattr(scada_service.ScadaService, "portfolio", _portfolio)
+    monkeypatch.setattr(scada_service.ScadaService, "annual_cost", _annual)
+    monkeypatch.setattr(scada_service.ScadaService, "method_mix", _mix)
+
+    assert list(charts.get("/scada/heartbeat").json()) == ["hill_of_towie"]
+    assert [f["farm"] for f in charts.get("/scada/portfolio").json()["farms"]] == ["kelmarsh"]
+    annual = charts.get("/scada/annual-cost").json()
+    assert [r["farm"] for r in annual["rows"]] == ["hill_of_towie"] and annual["gbp"] == {"2023": 1}
+    # the monthly sums are taken over the farms the caller may read
+    assert charts.get("/scada/method-mix").status_code == 200
+    assert seen["farms"] == ["hill_of_towie", "kelmarsh"]
+
+    # staff: every farm, and the sums over all of them
+    charts.app.dependency_overrides[scada_access.scada_hidden_farms] = lambda: frozenset()
+    assert sorted(charts.get("/scada/heartbeat").json()) == ["hill_of_towie", "lutelandet"]
+    assert charts.get("/scada/method-mix").status_code == 200 and seen["farms"] is None
+
+
+@pytest.mark.asyncio
+async def test_who_a_staff_only_farm_is_hidden_from(monkeypatch):
+    async def _staff_only(_db):
+        return STAFF_ONLY
+
+    monkeypatch.setattr(scada_access, "staff_only_farms", _staff_only)
+
+    class _Staff(_Client):
+        is_superuser = True
+        is_internal = True
+
+    class _Admin(_Client):
+        # a superuser who is not EnergyExe staff: every other farm, not the staff-only ones
+        is_superuser = True
+
+    assert await scada_access.scada_hidden_farms(_Staff(), None) == frozenset()
+    assert await scada_access.scada_hidden_farms(_Admin(), None) == STAFF_ONLY
+
+    async def _grant(_db, _user, farms=None):
+        return ScadaGrant(can_access=True, farms=farms)
+
+    monkeypatch.setattr(scada_access, "load_scada_grant", _grant)
+    assert await scada_access.scada_hidden_farms(_Client(), None) == STAFF_ONLY
+
+    # a farm granted to a login by name stays readable by that login
+    async def _granted(_db, _user):
+        return ScadaGrant(can_access=True, farms=frozenset({"lutelandet"}))
+
+    monkeypatch.setattr(scada_access, "load_scada_grant", _granted)
+    assert await scada_access.scada_hidden_farms(_Client(), None) == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_staff_only_farms_are_read_from_the_farm_table(monkeypatch):
+    class _Row:
+        def __init__(self, **kw):
+            self._mapping = kw
+
+    class _Result:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def fetchall(self):
+            return self._rows
+
+    class _Db:
+        def __init__(self, rows):
+            self.rows = rows
+
+        async def execute(self, _sql):
+            return _Result(self.rows)
+
+    async def _present(_db):
+        return True
+
+    async def _absent(_db):
+        return False
+
+    monkeypatch.setattr(scada_service, "scada_schema_present", _present)
+    rows = [
+        _Row(farm="hill_of_towie", internal=False),
+        _Row(farm="lutelandet", internal=True),
+        _Row(farm="kelmarsh"),  # a farm table from before the column existed
+    ]
+    assert await scada_access.staff_only_farms(_Db(rows)) == STAFF_ONLY
+    # before the gold schema exists there is nothing to hide, and nothing is read
+    monkeypatch.setattr(scada_service, "scada_schema_present", _absent)
+    assert await scada_access.staff_only_farms(None) == frozenset()

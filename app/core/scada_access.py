@@ -14,13 +14,20 @@ another farm is a 404 (``enforce_scada_farm_scope``, mounted on each SCADA route
 opens for its granted farms (``get_ledger_reader``). Superusers are never farm-limited, so staff
 behaviour is unchanged. Grant and revoke: ``scripts/create_demo_user.py`` and
 ``docs/operations/scada-demo-access.md``.
+
+Staff-only farms (EPR-240). A farm the pipeline marks internal (``scada.dim_farm.internal``, D-081)
+is for EnergyExe staff. The register and the ledger have always refused it; the chart data under
+``/scada`` and ``/scada/builder`` did not, so any active login could read such a farm's charts by
+slug. ``enforce_scada_staff_only`` (mounted on those two routers) answers 404 for it, and the
+all-farm charts drop it (``scada_hidden_farms``). A farm a login was granted by name
+(``scada_farm:<slug>``) stays readable by that login: the grant is a deliberate decision.
 """
 
 from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.agent_access import is_internal_staff
@@ -115,6 +122,55 @@ async def enforce_scada_farm_scope(
     if farm is None and _route_takes_farm(request):
         farm = DEFAULT_SCADA_FARM
     check_farm(scope, farm)
+
+
+async def staff_only_farms(db: AsyncSession) -> frozenset[str]:
+    """The farms the pipeline marks staff-only. None before the gold schema, or the column, exists."""
+    from app.services.scada_service import scada_schema_present
+
+    if not await scada_schema_present(db):
+        return frozenset()
+    result = await db.execute(text("SELECT * FROM scada.dim_farm"))
+    return frozenset(
+        row._mapping["farm"] for row in result.fetchall() if row._mapping.get("internal")
+    )
+
+
+async def scada_hidden_farms(
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+) -> frozenset[str]:
+    """The staff-only farms this caller may NOT read: none for EnergyExe staff, and never a farm
+    the login was granted by name."""
+    if is_internal_staff(current_user):
+        return frozenset()
+    hidden = await staff_only_farms(db)
+    if not hidden:
+        return hidden
+    granted = (await load_scada_grant(db, current_user)).farms
+    return hidden - granted if granted else hidden
+
+
+async def enforce_scada_staff_only(
+    request: Request,
+    hidden: frozenset[str] = Depends(scada_hidden_farms),
+) -> None:
+    """Router-level guard for the chart data: a staff-only farm is a 404 for everyone else, the
+    same answer as an unknown farm, on every route that takes ``?farm=``."""
+    if not hidden:
+        return
+    farm = request.query_params.get("farm")
+    if farm is None and _route_takes_farm(request):
+        farm = DEFAULT_SCADA_FARM
+    if farm in hidden:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown SCADA farm: {farm}"
+        )
+
+
+def drop_hidden(rows: list[Any], hidden: frozenset[str], key: str = "farm") -> list[Any]:
+    """An all-farm payload without the rows of the farms this caller may not read."""
+    return [r for r in rows if r.get(key) not in hidden] if hidden else rows
 
 
 def filter_rows(rows: list[Any], scope: Optional[frozenset[str]], key: str = "farm") -> list[Any]:
