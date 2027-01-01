@@ -207,3 +207,18 @@ had published 7 and 9 December and nothing for the 8th, for any unit.
   day" cannot see one missing hour; a count per hour did, and it also showed 16 thin days earlier
   in 2026 (13 and 16–26 January, 1, 16 and 19 May, 27 June) that the first look, which started on
   1 September, had not covered.
+
+## 2027-01-01 — A local server creates new tables on the staging database
+
+Learned while shipping the Predictive Signals read (EPR-241, pull request #276). No session log.
+
+- The API's startup step (`init_db` in `app/core/database.py`) runs `Base.metadata.create_all`.
+  A developer's `.env` usually points at the staging database. So a local server started from a
+  branch that adds a model creates that table on staging by itself, with no Alembic version
+  stamped.
+- If that happens before the staging deploy runs `alembic upgrade head`, the migration fails on
+  "relation already exists" and the new container does not start. On 1 January the staging
+  migration ran a few seconds before a local start would have created the same table.
+- **Order for a branch that adds a model:** merge to `staging`, let the deploy apply the migration
+  (check `alembic_version` and that the table exists), and only then start a local server from
+  that code. The same holds for a server started from a git worktree.
