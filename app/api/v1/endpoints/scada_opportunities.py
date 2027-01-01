@@ -33,6 +33,9 @@ from app.schemas.scada_opportunity import (
     ScadaOpportunityListResponse,
     ScadaOpportunitySummary,
     ScadaOpportunityText,
+    ScadaSignalsResponse,
+    ScadaSignalsSeenResult,
+    ScadaSignalsSeenUpdate,
     ScadaTrigger,
 )
 from app.services.scada_finding_service import ScadaFindingService
@@ -43,6 +46,7 @@ from app.services.scada_opportunity_service import (
     scada_opportunities_present,
     scada_records_present,
 )
+from app.services.scada_signal_service import ScadaSignalService
 
 logger = structlog.get_logger(__name__)
 router = APIRouter()
@@ -253,6 +257,43 @@ async def list_conditions(
     service, code = await _scoped(db, current_user, farm, asset)
     await _records_or_404(db)
     return await service.conditions(farm, code)
+
+
+@router.get("/signals", response_model=ScadaSignalsResponse)
+async def list_signals(
+    farm: str = Query(DEFAULT_FARM),
+    asset: Optional[str] = _ASSET_QUERY,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """Predictive Signals (EPR-241): every per-turbine condition record of the asset, with no row limit, each
+    with what the caller has already seen of it. On a first visit everything reads as seen (``first_visit``).
+    """
+    _, code = await _scoped(db, current_user, farm, asset)
+    await _records_or_404(db)
+    return await ScadaSignalService(db).signals(current_user.id, farm, code)
+
+
+@router.put("/signals/seen", response_model=ScadaSignalsSeenResult)
+async def mark_signals_seen(
+    payload: ScadaSignalsSeenUpdate,
+    farm: str = Query(DEFAULT_FARM),
+    asset: Optional[str] = _ASSET_QUERY,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """Record signals as seen by the caller, at the status each has now.
+
+    The seen record belongs to the person, so unlike a finding's lifecycle state (one row every user reads) a
+    farm-limited login may write it: it changes only what that login is shown. The farm is a query parameter, so
+    the router's farm guard covers it. The status is read here, never taken from the request."""
+    _, code = await _scoped(db, current_user, farm, asset)
+    await _records_or_404(db)
+    service = ScadaSignalService(db)
+    current = await service.statuses(farm, code)
+    keys = list(current) if payload.all else [k for k in payload.record_keys if k in current]
+    marked = await service.mark_seen(current_user.id, farm, code, {k: current[k] for k in keys})
+    return ScadaSignalsSeenResult(marked=marked)
 
 
 @router.put("/actions", response_model=ScadaFindingActionResult)

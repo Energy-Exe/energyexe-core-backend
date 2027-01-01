@@ -314,3 +314,64 @@ class ScadaAssetStatement(BaseModel):
     statement: Dict[str, Any]
     rendered_md: str
     computed_at: Optional[datetime] = None
+
+
+# --- Predictive Signals (EPR-241) -----------------------------------------------------------------
+# Every per-turbine condition record of an asset, with what the person asking has already seen. Unlike the
+# register list this read has no row limit: a farm with many turbines has more signals than one page of it.
+
+
+class ScadaSignal(BaseModel):
+    """One signal: a condition record of one turbine, with the caller's own seen state."""
+
+    # The record's own key, stable across publications (the register ``id`` is not); the seen record hangs on it.
+    record_key: str
+    turbine: str
+    trigger: str
+    # The check the record came from and, after a colon, what it is about (a component or an alarm code),
+    # for example ``diag_thermal_by_component:gbx_brg_hs_gen`` or ``diag33_alarm_recurrence:113033``.
+    code: Optional[str] = None
+    name: Optional[str] = None
+    cls: str
+    status: Optional[str] = None
+    resolved: bool = False
+    issue: Optional[str] = None
+    component: Optional[str] = None
+    component_text: Optional[str] = None
+    # What a stop of typical length would cost if the condition ends in one, in the asset's currency; only where
+    # the register prices the row (conditional rows).
+    range_lo: Optional[float] = None
+    range_hi: Optional[float] = None
+    # The register row built from the same finding (its evidence text and notes are read by id); null if none.
+    register_id: Optional[int] = None
+    lifecycle_status: Optional[str] = None
+    # False = the caller has never seen this signal. ``seen_status`` is the status it had when they last did.
+    seen: bool = True
+    seen_status: Optional[str] = None
+
+
+class ScadaSignalsResponse(BaseModel):
+    farm: str
+    asset_code: str
+    currency: Optional[str] = None
+    run_id: Optional[str] = None
+    window_start_year: Optional[int] = None
+    window_end_year: Optional[int] = None
+    # Every turbine the run assessed, in reading order, whether or not it carries a signal.
+    turbines: List[str] = []
+    # True when the caller has never opened this asset's signals: every item then reads as seen, and the page
+    # records them all (PUT /signals/seen with ``all``) so that later visits can tell what is new.
+    first_visit: bool = False
+    items: List[ScadaSignal]
+
+
+class ScadaSignalsSeenUpdate(BaseModel):
+    """Record signals as seen by the caller, at the status they have now. ``all`` takes every signal of the asset;
+    otherwise the keys named (keys that name no signal today are ignored)."""
+
+    all: bool = False
+    record_keys: List[str] = Field(default_factory=list, max_length=5000)
+
+
+class ScadaSignalsSeenResult(BaseModel):
+    marked: int
